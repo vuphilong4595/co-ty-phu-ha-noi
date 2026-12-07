@@ -170,6 +170,9 @@
           : s.tunnel === 'failed' ? 'Không mở được link cho bạn ở xa (mạng có thể chặn), chỉ chơi được cùng Wi-Fi.'
             : 'Link này dùng cho máy cùng Wi-Fi.';
         setShare(lanUrl, `📶 ${why}`);
+      } else if (!isLocal && !/^(192\.168|10\.|172\.(1[6-9]|2\d|3[01]))\./.test(location.hostname)) {
+        // Đang chạy trên mạng (vd Render.com): chính link đang mở là link cố định, ai ở đâu cũng vào được
+        setShare(location.href, '🌏 Link này gửi cho bạn ở xa được.');
       }
     }).catch(() => {});
   }

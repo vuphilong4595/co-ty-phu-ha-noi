@@ -1,0 +1,14 @@
+# Cấu hình chạy game trên Render.com (gói miễn phí). Render đọc file này khi tạo dịch vụ bằng Blueprint.
+# Link sẽ có dạng https://co-ty-phu-ha-noi.onrender.com (nếu tên đã có người dùng, Render thêm vài ký tự).
+services:
+  - type: web
+    name: co-ty-phu-ha-noi
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /
+    autoDeploy: true # đẩy code mới lên GitHub là Render tự cập nhật game
+    envVars:
+      - key: NODE_VERSION
+        value: "22"

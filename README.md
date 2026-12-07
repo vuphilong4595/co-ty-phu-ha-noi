@@ -49,12 +49,14 @@ Chạy `./choi-game.sh` (hoặc bấm đúp `Co-Ty-Phu-Ha-Noi.desktop`). Script 
 
 ## Đưa lên mạng cố định (miễn phí)
 
-Game cần một server Node chạy liên tục (không dùng được hosting tĩnh như GitHub Pages). Ví dụ với **Render.com**:
+Game cần một server Node chạy liên tục (không dùng được hosting tĩnh như GitHub Pages). Repo đã có sẵn `render.yaml`
+cho **Render.com**:
 
-1. Đẩy thư mục này lên một repo GitHub.
-2. Trên Render: New → Web Service → chọn repo.
-3. Build command: `npm install`. Start command: `npm start`.
-4. Xong sẽ có link dạng `https://ten-game.onrender.com`, gửi cho bạn bè.
+1. Đăng ký Render bằng tài khoản GitHub.
+2. Mở https://dashboard.render.com/blueprint/new?repo=https://github.com/vuphilong4595/co-ty-phu-ha-noi
+   rồi bấm **Apply** (hoặc New → Blueprint → chọn repo này).
+3. Đợi vài phút là có link dạng `https://co-ty-phu-ha-noi.onrender.com`, gửi cho bạn bè.
+4. Mỗi lần đẩy code mới lên GitHub, Render tự cập nhật game.
 
 Railway và Fly.io làm tương tự. Lưu ý gói miễn phí của Render sẽ "ngủ" khi không ai truy cập, lần mở đầu tiên mất khoảng 30–60 giây.
 
