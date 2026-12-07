@@ -70,7 +70,9 @@
   // Thẻ bài (16 lá mỗi bộ như bản chuẩn).
   // Kiểu hành động (t): money, move, back, jail, jailCard, nearestRail, nearestUtil, repairs, payEach, collectEach,
   // disaster (Vận may: Thiên tai / Cơ hội: Có người chống lưng): người bốc chọn 1 ô đất của người khác để phá
-  // 1 bậc; đất trống / 1 nhà thì mất luôn đất; khách sạn không phá được
+  // 1 bậc; đất trống / 1 nhà thì mất luôn đất; khách sạn không phá được,
+  // blackout (Cơ hội: Cắt điện): người bốc chọn 1 ô đất bất kỳ của đối thủ (kể cả khách sạn, ga, điện nước);
+  // ô đó mất điện, không thu tiền thuê cho tới khi mọi người còn chơi đều cán đích vòng đang đi (qua Xuất phát)
   const CHANCE = [
     { text: 'THIÊN TAI! Bão quét qua phố. Chọn 1 ô đất của người khác để phá 1 bậc nhà.', a: { t: 'disaster' } },
     { text: 'Trúng Vietlott giải khuyến khích. Nhận 150 củ!', a: { t: 'money', n: 150 } },
@@ -93,6 +95,7 @@
 
   const CHEST = [
     { text: 'CÓ NGƯỜI CHỐNG LƯNG! Ô dù to gọi điện "xử lý" giúp. Chọn 1 ô đất của người khác để phá 1 bậc nhà.', a: { t: 'disaster' } },
+    { text: 'CẮT ĐIỆN! Điện lực "bảo trì đột xuất". Chọn 1 ô đất của đối thủ để cắt điện: ô đó không thu được tiền thuê cho tới khi mọi người đều chạy hết vòng, qua Xuất phát.', a: { t: 'blackout' } },
     { text: 'Bà ngoại lì xì Tết. Nhận 100 củ.', a: { t: 'money', n: 100 } },
     { text: 'Ăn bún chả phố cổ bị chặt chém. Trả 50 củ.', a: { t: 'money', n: -50 } },
     { text: 'Tiền điện tháng 7 về, điều hoà chạy cả đêm. Trả 100 củ.', a: { t: 'money', n: -100 } },

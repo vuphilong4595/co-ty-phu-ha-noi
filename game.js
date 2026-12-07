@@ -66,6 +66,7 @@ function resetBoard(room) {
   room.canRollAgain = false;
   room.pendingBuy = null;
   room.pendingDisaster = null;
+  room.pendingKind = null; // 'disaster' (phá nhà) | 'blackout' (cắt điện)
   room.moneySnap = null; // mốc tiền để tính khoản thay đổi cho từng dòng nhật ký
   room.auction = null;
   room.lastCard = null;
@@ -212,6 +213,7 @@ function collectSalary(room, p, landedOnGo) {
   addLog(room, landedOnGo && room.settings.doubleGo
     ? `🤑 ${p.name} dừng đúng Xuất phát, lĩnh lương gấp đôi ${money(amount)}! Sếp hôm nay vui.`
     : `💸 ${p.name} qua Xuất phát, nhận ${money(amount)} lương. Hết tháng nhanh thế!`);
+  updateBlackouts(room, p.id); // cán đích vòng: ô bị cắt điện bớt 1 người phải chờ
 }
 
 // Ghi lại từng chặng đi trong lượt (đi xúc xắc, thẻ bài dời tiếp, bị đưa đi tù)
@@ -285,6 +287,10 @@ function chargeRent(room, p, idx, diceTotal, fixedRent) {
     addLog(room, `😌 ${sqName(idx)} đang cắm sổ đỏ nên ${p.name} ở chùa miễn phí.`);
     return;
   }
+  if (st.blackout) {
+    addLog(room, `🕯️ ${sqName(idx)} đang mất điện nên ${p.name} không phải trả tiền thuê.`);
+    return;
+  }
   const rent = fixedRent !== undefined ? fixedRent : calcRent(room, idx, diceTotal);
   pay(room, p, owner, rent);
   addLog(room, `🏠 ${p.name} trả ${owner.name} ${money(rent)} ở ${sqName(idx)}. ${pick(RENT_QUIPS)}`);
@@ -355,7 +361,22 @@ function drawCard(room, p, deck, diceTotal) {
     trail.stops[trail.stops.length - 1].card = { deck, text: card.text, a: card.a };
   }
   addLog(room, `${deck === 'chance' ? '🍀 Vận may' : '🏮 Cơ hội'} → ${p.name}: ${card.text}`);
+  const cardLine = room.log[room.log.length - 1];
+  applyCard(room, p, deck, cardIdx, card, diceTotal);
+  // Thẻ dính tới tiền (nhận / nộp / sửa nhà / trả hoặc thu mỗi người) luôn có thông báo tiền cho người bốc,
+  // kể cả không mất đồng nào (±0)
+  if (['money', 'repairs', 'payEach', 'collectEach'].includes(card.a.t)) {
+    flushMoney(room);
+    const from = room.log.indexOf(cardLine);
+    const lines = from >= 0 ? room.log.slice(from) : [room.log[room.log.length - 1]];
+    if (!lines.some((l) => l.money && l.money.some((m) => m.id === p.id))) {
+      const last = room.log[room.log.length - 1];
+      last.money = [...(last.money || []), { id: p.id, delta: 0 }];
+    }
+  }
+}
 
+function applyCard(room, p, deck, cardIdx, card, diceTotal) {
   const a = card.a;
   switch (a.t) {
     case 'money':
@@ -416,30 +437,77 @@ function drawCard(room, p, deck, diceTotal) {
       for (const o of alive(room)) if (o !== p) pay(room, o, p, a.n);
       break;
     case 'disaster':
-      // Chờ người bốc chọn ô để phá (nhớ bộ thẻ: Vận may = thiên tai, Cơ hội = có người chống lưng)
-      if (disasterTargets(room, p).length) room.pendingDisaster = deck;
-      else addLog(room, `🌤️ Không có đất nào của người khác để phá, thẻ của ${p.name} bỏ phí.`);
+    case 'blackout':
+      // Chờ người bốc chọn ô (nhớ bộ thẻ và kiểu thẻ: Vận may = thiên tai, Cơ hội = có người chống lưng / cắt điện)
+      if (disasterTargets(room, p, a.t).length) {
+        room.pendingDisaster = deck;
+        room.pendingKind = a.t;
+      } else {
+        addLog(room, `🌤️ Không có đất nào của đối thủ để ${a.t === 'blackout' ? 'cắt điện' : 'phá'}, thẻ của ${p.name} bỏ phí.`);
+      }
       break;
     default:
       break;
   }
 }
 
-// ---------- Thẻ Thiên tai ----------
-// Ô có thể phá: đất (không tính ga, điện nước) của người chơi khác còn đang chơi, chưa lên khách sạn
-function disasterTargets(room, p) {
+// ---------- Thẻ tấn công: Thiên tai / Có người chống lưng (phá nhà), Cắt điện ----------
+// Ô chọn được: đất của người chơi khác còn đang chơi.
+// - Phá nhà: chỉ đất màu (không tính ga, điện nước), chưa lên khách sạn.
+// - Cắt điện: ô bất kỳ của đối thủ (kể cả khách sạn, ga, điện nước), trừ ô đang mất điện sẵn.
+function disasterTargets(room, p, kind = room.pendingKind || 'disaster') {
   return Object.keys(room.props).map(Number).filter((i) => {
     const st = room.props[i];
-    if (BOARD[i].type !== 'prop' || !st.owner || st.owner === p.id || st.houses >= 5) return false;
+    if (!st.owner || st.owner === p.id) return false;
+    if (kind === 'blackout') {
+      if (st.blackout) return false;
+    } else if (BOARD[i].type !== 'prop' || st.houses >= 5) return false;
     const o = getPlayer(room, st.owner);
     return o && !o.bankrupt;
   });
 }
 
+// Cắt điện: ô mất điện cho tới khi TẤT CẢ người còn đang chơi (kể cả người cắt) chạy hết vòng bàn đang đi, tức là
+// mỗi người đều đã đi qua / dừng ở Xuất phát sau lúc cắt. st.blackout = { wait: [id người chưa cán đích] }
+function applyBlackout(room, p, idx) {
+  const st = room.props[idx];
+  const owner = getPlayer(room, st.owner);
+  st.blackout = { wait: alive(room).map((x) => x.id) };
+  addLog(room, `🔌 Cắt điện! ${p.name} cắt điện ${sqName(idx)} của ${owner.name}, mọi người qua Xuất phát hết mới có điện lại.`);
+}
+
+// Có người qua Xuất phát (cán đích vòng đang đi) hoặc phá sản: gạch tên khỏi các ô đang mất điện;
+// không còn ai phải chờ thì ô có điện lại
+function updateBlackouts(room, passedId = null) {
+  const living = new Set(alive(room).map((x) => x.id));
+  for (const [i, st] of Object.entries(room.props)) {
+    if (!st.blackout) continue;
+    if (!st.owner) { // ô đã về ngân hàng (chủ phá sản / bị san phẳng): bỏ luôn cắt điện
+      delete st.blackout;
+      continue;
+    }
+    st.blackout.wait = st.blackout.wait.filter((id) => id !== passedId && living.has(id));
+    if (!st.blackout.wait.length) {
+      delete st.blackout;
+      addLog(room, `💡 ${sqName(i)} có điện trở lại (mọi người đã cán đích vòng).`);
+    }
+  }
+}
+
 // Phá 1 bậc: còn 2–4 nhà thì bớt 1 nhà; đất trống hoặc 1 nhà thì xoá công trình và người kia mất luôn đất
 function applyDisaster(room, p, idx) {
   idx = Number(idx);
-  if (!disasterTargets(room, p).includes(idx)) fail('Không phá được ô này (chỉ phá đất của người khác, không phá khách sạn).');
+  const kind = room.pendingKind || 'disaster';
+  if (!disasterTargets(room, p, kind).includes(idx)) {
+    fail(kind === 'blackout' ? 'Không cắt điện được ô này (chỉ ô của đối thủ, chưa bị cắt điện).'
+      : 'Không phá được ô này (chỉ phá đất của người khác, không phá khách sạn).');
+  }
+  if (kind === 'blackout') {
+    applyBlackout(room, p, idx);
+    room.pendingDisaster = null;
+    room.pendingKind = null;
+    return;
+  }
   const st = room.props[idx];
   const sq = BOARD[idx];
   const owner = getPlayer(room, st.owner);
@@ -451,16 +519,20 @@ function applyDisaster(room, p, idx) {
   } else {
     if (st.houses === 1) room.bank.houses += 1;
     Object.assign(st, { owner: null, houses: 0, mortgaged: false });
+    delete st.blackout;
     addLog(room, `${how} ${p.name} san phẳng ${sq.name}, ${owner.name} mất luôn mảnh đất.`);
   }
   room.pendingDisaster = null;
+  room.pendingKind = null;
 }
 
-// Máy chọn hộ (bot, hết giờ): ưu tiên làm người kia mất đất (nhất là đất đang đủ khu), rồi tới ô nhiều nhà
+// Máy chọn hộ (bot, hết giờ): phá nhà thì ưu tiên làm người kia mất đất (nhất là đất đang đủ khu), rồi tới ô
+// nhiều nhà; cắt điện thì chọn ô đang thu tiền thuê cao nhất
 function bestDisasterTarget(room, p) {
   const score = (i) => {
     const st = room.props[i];
     const sq = BOARD[i];
+    if (room.pendingKind === 'blackout') return st.mortgaged ? 0 : calcRent(room, i, 7);
     if (st.houses >= 2) return GROUPS[sq.group].houseCost + st.houses * 10;
     const full = ownsGroup(room, st.owner, sq.group) ? 400 : 0;
     return (st.mortgaged ? sq.price / 2 : sq.price) + st.houses * GROUPS[sq.group].houseCost + full;
@@ -541,6 +613,7 @@ function nextTurn(room) {
   room.landedIdx = null;
   room.landedHouses = -1;
   room.pendingDisaster = null;
+  room.pendingKind = null;
   if (alive(room).length === 0) return;
   let i = room.turn;
   do i = (i + 1) % room.players.length; while (room.players[i].bankrupt);
@@ -638,6 +711,7 @@ function declareBankrupt(room, p) {
     if (!room.auction.passed.includes(p.id)) room.auction.passed.push(p.id);
   }
   addLog(room, `💀 ${p.name} phá sản! Tài sản về tay ${heir ? heir.name : 'ngân hàng'}. Thôi về quê nuôi cá trồng rau.`);
+  updateBlackouts(room); // người phá sản không còn phải chờ cán đích cho các ô bị cắt điện
   if (checkRailWin(room) || checkWinner(room)) return;
   if (current(room) === p) {
     room.auction = null;
@@ -1111,6 +1185,7 @@ function publicState(room, now = Date.now()) {
     landedIdx: room.landedIdx ?? null,
     landedHouses: room.landedHouses ?? -1,
     pendingDisaster: room.pendingDisaster || null,
+    pendingKind: room.pendingKind || null,
     disasterTargets: room.phase === 'disaster' && current(room) ? disasterTargets(room, current(room)) : [],
     pendingBuy: room.pendingBuy,
     auction: room.auction,

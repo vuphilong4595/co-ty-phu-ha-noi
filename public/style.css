@@ -90,6 +90,18 @@ label input, .share input, .chat-form input, .modal input[type=number], .modal s
   font-size: calc(var(--b) / 92);
   box-shadow: var(--shadow);
 }
+/* Ô bị thẻ Cắt điện: phủ tối xanh đêm, chữ vàng "⚡ Mất điện" (hết 1 vòng thì trả lại) */
+.cell.blackout::before {
+  content: '⚡ Mất điện'; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  background: rgba(12, 16, 40, .66); color: #ffd84a; font-weight: 800; font-size: .8em;
+  text-shadow: 0 1px 2px #000;
+}
+/* Đang chọn ô để phá (thẻ Thiên tai / Có người chống lưng): ô không phá được mờ đi, ô phá được sáng + viền nhấp nháy */
+.board.picking .cell { transition: filter .25s, opacity .25s; }
+.board.picking .cell:not(.pick-ok) { filter: grayscale(.7) brightness(.55); opacity: .55; cursor: not-allowed; }
+.board.picking .cell.pick-ok { z-index: 2; animation: pick-pulse 1s ease-in-out infinite; }
+@keyframes pick-pulse { 50% { box-shadow: 0 0 0 3px #ffd84a, 0 0 14px 4px rgba(255, 200, 40, .8); } }
 .cell {
   background: var(--tile-bg, var(--paper)); /* ô đất: màu pastel của khu (client.js đặt --tile-bg) */
   position: relative;
@@ -433,6 +445,7 @@ label input, .share input, .chat-form input, .modal input[type=number], .modal s
 .money-pop b { display: block; font-size: 16px; font-weight: 800; white-space: nowrap; }
 .money-pop.gain b { color: var(--ok); }
 .money-pop.loss b { color: var(--accent); }
+.money-pop.zero b { color: var(--muted); } /* thẻ dính tới tiền nhưng không mất / không được đồng nào */
 .money-pop small { display: block; font-size: 12px; color: var(--muted); }
 .money-pop .mp-peer span { font-weight: 800; }
 .money-pop .mp-pc { font-size: 26px; flex: 0 0 auto; }

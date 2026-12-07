@@ -247,7 +247,7 @@
     board.appendChild(center);
     board.addEventListener('click', (e) => {
       const cell = e.target.closest('.cell');
-      if (cell) openProp(Number(cell.dataset.idx));
+      if (cell) tileClicked(Number(cell.dataset.idx));
     });
     boardBuilt = true;
   }
@@ -256,13 +256,18 @@
   const mePlayer = () => playerById(me);
 
   function updateCells() {
+    // Đang chọn ô để phá: làm mờ ô không phá được (bàn 2D), xong thì trả lại
+    const picks = pickTargets();
+    $('#board').classList.toggle('picking', !!picks);
     document.querySelectorAll('.cell').forEach((el) => {
       const i = Number(el.dataset.idx);
+      el.classList.toggle('pick-ok', !!picks && picks.includes(i));
       const st = state.props[i];
       if (!st) return;
       const owner = st.owner && playerById(st.owner);
       el.classList.toggle('owned', !!owner);
       el.classList.toggle('mortgaged', st.mortgaged);
+      el.classList.toggle('blackout', !!st.blackout); // bị thẻ Cắt điện: ô tối, chữ "Mất điện"
       el.style.setProperty('--own', owner ? owner.color : 'transparent');
       el.querySelector('.hs').textContent = st.houses === 5 ? '🏨' : '🏠'.repeat(st.houses);
       // Có chủ: hiện tiền thuê hiện tại thay cho giá mua
@@ -311,10 +316,18 @@
       if (!steps) continue;
       const end = steps.length ? steps[steps.length - 1].to : from;
       if (end !== p.pos) steps.push({ to: p.pos, fly: true }); // lệch thì nhảy thẳng tới chỗ đúng
+      // Quân đang đứng chờ lật thẻ ở ô cuối mà người chơi đã đổ tiếp (vd đổ đôi): bỏ phần chờ còn lại, đi ngay
+      if (animTimers[p.id] && cardWait[p.id] && !q.length) {
+        clearTimeout(animTimers[p.id]);
+        delete animTimers[p.id];
+        cardWait[p.id] = false;
+        hideCardFlip();
+      }
       q.push(...steps);
       if (!animTimers[p.id]) stepMove(p.id);
     }
   }
+  const cardWait = {}; // id → quân đang đứng chờ lật thẻ ở bước cuối của đường đi
   function stepMove(id) {
     const q = moveQueue[id];
     const s = q && q.shift();
@@ -329,7 +342,14 @@
     if (s.card) showCardFlip(s.card, id);
     // Đường dài thì đi nhanh hơn (cùng nhịp với bàn 3D); dừng ở ô giữa chừng thêm s.pause giây
     const hop = Math.min(170, Math.max(70, 2600 / (q.filter((x) => !x.fly).length + 1)));
+    cardWait[id] = !!s.card && !q.length;
     animTimers[id] = setTimeout(() => stepMove(id), hop + (s.pause ? s.pause * 1000 : 0));
+  }
+  function hideCardFlip() {
+    const el = $('#card-flip');
+    if (!el) return;
+    el.classList.add('out');
+    setTimeout(() => el.remove(), 400);
   }
   // Thẻ Vận may / Cơ hội: hiện mặt sau thẻ giữa khung bàn cờ, lật ra nội dung, treo 4 giây rồi tắt
   const CARD_FLIP_MS = 700;
@@ -413,20 +433,18 @@
         btns.push(`<button class="btn ghost" data-prop="${state.pendingBuy}">ℹ️ Xem</button>`);
       } else if (state.phase === 'disaster') {
         // Thẻ Thiên tai / Có người chống lưng: chọn 1 ô đất của người khác để phá 1 bậc
-        status = `${state.pendingDisaster === 'chest' ? '🕴️ Có người chống lưng!' : '🌪️ Thiên tai!'} Chọn 1 ô đất của người khác để phá:`;
-        for (const i of state.disasterTargets || []) {
-          const st = state.props[i];
-          const o = playerById(st.owner);
-          const lvl = st.houses ? `${st.houses} nhà` : 'đất trống';
-          const lose = st.houses <= 1 ? ' → mất đất' : ' → bớt 1 nhà';
-          btns.push(`<button class="btn" data-disaster="${i}" style="border-left:6px solid ${o ? o.color : '#999'}">${esc(BOARD[i].name)} · ${o ? esc(o.name) : ''} · ${lvl}${lose}</button>`);
-        }
+        // Chọn bằng cách bấm thẳng vào ô trên bàn: ô không phá được bị làm mờ, ô phá được sáng và nhấp nhô
+        status = state.pendingKind === 'blackout'
+          ? '🔌 Cắt điện! Bấm vào 1 ô <b>sáng</b> trên bàn để cắt điện.'
+            + '<div class="hint">Ô mất điện không thu được tiền thuê cho tới khi mọi người đều qua Xuất phát</div>'
+          : `${state.pendingDisaster === 'chest' ? '🕴️ Có người chống lưng!' : '🌪️ Thiên tai!'} Bấm vào 1 ô <b>sáng</b> trên bàn để phá.`
+            + '<div class="hint">2–4 nhà: bớt 1 nhà · đất trống / 1 nhà: chủ mất luôn đất</div>';
       } else if (state.phase === 'end') {
         status = '✅ Xây nhà, trao đổi... rồi kết thúc lượt';
         btns.push(`<button class="btn btn-big" data-a="endTurn" ${mine.money < 0 ? 'disabled' : ''}>⏭️ Kết thúc lượt</button>`);
       }
     } else if (cur) {
-      status = `⏳ Đang chờ ${who(cur)}${state.phase === 'buy' ? ' suy nghĩ có mua đất không' : state.phase === 'disaster' ? ' chọn đất để phá' : ''}...`;
+      status = `⏳ Đang chờ ${who(cur)}${state.phase === 'buy' ? ' suy nghĩ có mua đất không' : state.phase === 'disaster' ? (state.pendingKind === 'blackout' ? ' chọn đất để cắt điện' : ' chọn đất để phá') : ''}...`;
       if (!cur.connected && mine && !mine.bankrupt) btns.push('<button class="btn ghost" data-a="skipAfk">⏭️ Bỏ qua lượt (mất kết nối)</button>');
     }
 
@@ -478,8 +496,6 @@
       bidDraft = '';
       return;
     }
-    const dz = e.target.closest('[data-disaster]');
-    if (dz) { e.stopPropagation(); act({ type: 'disaster', idx: Number(dz.dataset.disaster) }); return; }
     const pr = e.target.closest('[data-prop]');
     if (pr) { e.stopPropagation(); openProp(Number(pr.dataset.prop)); return; }
     if (e.target.closest('[data-trade]')) { e.stopPropagation(); openTrade(); }
@@ -562,6 +578,7 @@
           <li>Lần đầu đứng vào ô trống chỉ được <b>mua đất</b>. Lần sau đứng vào ô đó thì xây thoải mái, tối đa <b>4 nhà</b>.</li>
           <li><b>Khách sạn</b> phải đợi lần đứng vào sau nữa (lúc đứng vào đã đủ 4 nhà). Không cần xây đều các ô trong khu.</li>
           <li>Thẻ <b>🌪️ Thiên tai</b> (Vận may) và <b>🕴️ Có người chống lưng</b> (Cơ hội): chọn 1 ô đất của người khác để phá 1 bậc nhà. Đất trống hoặc 1 nhà thì bị san phẳng, chủ mất luôn đất. Không phá được khách sạn, ga, điện nước.</li>
+          <li>Thẻ <b>🔌 Cắt điện</b> (Cơ hội): chọn 1 ô bất kỳ của đối thủ (kể cả khách sạn, ga, điện nước) để cắt điện. Ô mất điện không thu được tiền thuê cho tới khi tất cả người còn chơi đều chạy hết vòng đang đi (qua Xuất phát).</li>
           <li>Ngân hàng chỉ có <b>${GD.BANK_HOUSES} nhà</b> và <b>${GD.BANK_HOTELS} khách sạn</b>. Hết thì phải đợi người khác bán lại.</li>
           <li>Bán nhà lại cho ngân hàng được nửa giá.</li>
         </ul>
@@ -679,6 +696,7 @@
       case 'payEach': return `Trả mỗi người ${a.n} ${C}`;
       case 'collectEach': return `Mỗi người trả ${a.n} ${C}`;
       case 'disaster': return 'Phá 1 bậc nhà của người khác';
+      case 'blackout': return 'Cắt điện 1 ô của đối thủ tới khi mọi người qua Xuất phát';
       default: return '';
     }
   }
@@ -706,7 +724,7 @@
     if (m) return { icon: '💀', body: `${m[1]} phá sản, ${m[2].charAt(0).toLowerCase()}${m[2].slice(1)}` };
     m = text.match(/^👮 (.+?) Bị đưa đi tù\.$/);
     if (m) return { icon: '👮', body: `${firstSentence(m[1]).replace(/!$/, '')} → vào tù` };
-    m = text.match(/^(🌪️|🕴️) (?:Thiên tai|Có người chống lưng)! (.+)\.$/);
+    m = text.match(/^(🌪️|🕴️|🔌) (?:Thiên tai|Có người chống lưng|Cắt điện)! (.+)\.$/);
     if (m) return { icon: m[1], body: m[2] };
     m = text.match(/^⏰ HẾT GIỜ! (.+)$/);
     if (m) return { icon: '⏰', body: `Hết giờ ván. ${m[1].replace(/\.$/, '')}` };
@@ -822,6 +840,21 @@
 
   function openProp(idx) { modal = { type: 'prop', idx }; renderModal(); }
 
+  // Đang chọn ô để phá (mình vừa bốc thẻ Thiên tai / Có người chống lưng): các ô phá được, không thì null
+  function pickTargets() {
+    if (!state || state.phase !== 'disaster' || !state.disasterTargets) return null;
+    const cur = state.players[state.turn];
+    return cur && cur.id === me ? state.disasterTargets : null;
+  }
+  // Bấm vào ô (bàn 2D hoặc 3D): lúc đang chọn ô để phá thì bấm ô sáng là phá luôn, ô mờ thì bỏ qua;
+  // bình thường thì mở thông tin ô
+  function tileClicked(idx) {
+    const picks = pickTargets();
+    if (!picks) return openProp(idx);
+    if (picks.includes(idx)) act({ type: 'disaster', idx });
+    else toast('Ô này không phá được. Bấm vào một ô sáng.');
+  }
+
   function renderModal() {
     if (!modal || modal.type !== 'prop') return;
     const i = modal.idx;
@@ -844,7 +877,7 @@
     const btns = [];
     if (st) {
       const owner = st.owner && playerById(st.owner);
-      body += `<p><b>Chủ:</b> ${owner ? who(owner) : 'Chưa có ai'}${st.mortgaged ? ' · 🏦 đang cắm sổ' : ''}</p>`;
+      body += `<p><b>Chủ:</b> ${owner ? who(owner) : 'Chưa có ai'}${st.mortgaged ? ' · 🏦 đang cắm sổ' : ''}${st.blackout ? ` · ⚡ <b>đang mất điện</b> (không thu tiền thuê). Còn chờ qua Xuất phát: ${(st.blackout.wait || []).map((id) => playerById(id)).filter(Boolean).map((x) => who(x)).join(', ')}` : ''}</p>`;
       if (st.owner === me) {
         if (sq.type === 'prop') {
           // Chỉ xây được ở ô đang đứng (vừa dừng chân trong lượt của mình)
@@ -1028,13 +1061,13 @@
       if (!p) continue;
       while (activePops.length >= 6) activePops.shift().el.remove(); // quá nhiều thì bỏ cái cũ nhất
       const el = document.createElement('div');
-      el.className = `money-pop ${ev.delta > 0 ? 'gain' : 'loss'}`;
+      el.className = `money-pop ${ev.delta > 0 ? 'gain' : ev.delta < 0 ? 'loss' : 'zero'}`;
       el.style.setProperty('--c', p.color);
       const peers = (ev.peers || []).map((id) => state.players.find((x) => x.id === id)).filter(Boolean);
       const peerLine = peers.length
         ? `<small class="mp-peer">${ev.peerDir === 'to' ? '→ trả cho' : '← nhận từ'} ${peers.map((x) => `<span style="color:${x.color}">${esc(x.name)}</span>`).join(', ')}</small>`
         : '';
-      el.innerHTML = `<span class="mp-pc">${pawnIcon(p.color)}</span><div><b>${esc(p.name)} ${ev.delta > 0 ? '+' : '−'}${money(Math.abs(ev.delta))}</b>${ev.reason ? `<small>${esc(ev.reason)}</small>` : ''}${peerLine}</div>`;
+      el.innerHTML = `<span class="mp-pc">${pawnIcon(p.color)}</span><div><b>${esc(p.name)} ${ev.delta > 0 ? '+' : ev.delta < 0 ? '−' : '±'}${money(Math.abs(ev.delta))}</b>${ev.reason ? `<small>${esc(ev.reason)}</small>` : ''}${peerLine}</div>`;
       box.appendChild(el); // thêm xuống cuối cột
       const item = { el };
       activePops.push(item);
@@ -1074,7 +1107,7 @@
     if (!ready) return;
     B.setActive(on);
     if (on) {
-      B.onTileClick = openProp;
+      B.onTileClick = tileClicked;
       B.update(state, me);
     }
   }

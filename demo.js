@@ -7,6 +7,7 @@ const GD = require('./public/game-data');
 const CHANCE_DISASTER = GD.CHANCE.findIndex((c) => c.a.t === 'disaster');
 const CHEST_DISASTER = GD.CHEST.findIndex((c) => c.a.t === 'disaster');
 const CHANCE_BACK = GD.CHANCE.findIndex((c) => c.a.t === 'back');
+const CHEST_BLACKOUT = GD.CHEST.findIndex((c) => c.a.t === 'blackout');
 
 const SCENARIOS = {
   thientai: {
@@ -29,6 +30,17 @@ const SCENARIOS = {
       room.rigDice = [[3, 4]];
       topCard(room, 'chest', CHEST_DISASTER);
       own(room, bot, [[16, 0], [18, 1], [19, 3], [21, 5], [23, 2], [24, 0, true], [25, 0, true]]);
+    },
+  },
+  catdien: {
+    title: '🔌 Cơ hội: Cắt điện',
+    note: 'Bấm Đổ xúc xắc → tới Cơ hội, bốc thẻ Cắt điện → bấm 1 ô sáng của Bot Tèo (kể cả khách sạn, ga). Ô đó tối lại, ghi MẤT ĐIỆN. Chỉ khi cả bạn và Bot đều qua Xuất phát (Bot đứng gần sẵn) mới có điện lại.',
+    setup: ({ room, me, bot }) => {
+      me.pos = 10;
+      bot.pos = 34; // Bot sắp qua Xuất phát, bạn còn xa: thấy ô vẫn mất điện cho tới khi bạn cũng cán đích
+      room.rigDice = [[3, 4]];
+      topCard(room, 'chest', CHEST_BLACKOUT);
+      own(room, bot, [[16, 0], [18, 2], [19, 5], [21, 3], [25, 0], [28, 0]]);
     },
   },
   botthientai: {

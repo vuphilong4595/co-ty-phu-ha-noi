@@ -233,7 +233,7 @@ function drawRailPattern(ctx, w, h) {
 }
 
 // rentLabel: ô đã có chủ thì vẽ tiền thuê hiện tại ("Thuê …") thay cho giá mua
-function drawSideTile(ctx, sq, owner, mortgaged, rot = 0, rentLabel = null) {
+function drawSideTile(ctx, sq, owner, mortgaged, rot = 0, rentLabel = null, blackout = false) {
   const w = 256;
   const h = 410;
   ctx.clearRect(0, 0, w, h);
@@ -311,21 +311,30 @@ function drawSideTile(ctx, sq, owner, mortgaged, rot = 0, rentLabel = null) {
     drawLines(ctx, lines, size, textX, price ? -28 : 0, isProp);
     if (price) drawPrice(textX, 78, textW);
   }
-  if (mortgaged) {
+  if (mortgaged || blackout) {
+    // Cắm sổ: phủ xám. Mất điện (thẻ Cắt điện): phủ tối xanh đêm, chữ vàng "MẤT ĐIỆN". Có cả hai thì ghi cả hai.
     ctx.restore();
-    ctx.fillStyle = 'rgba(90, 90, 90, .55)';
+    ctx.fillStyle = blackout ? 'rgba(12, 16, 40, .66)' : 'rgba(90, 90, 90, .55)';
     ctx.fillRect(0, 0, w, h);
     ctx.save();
     ctx.translate(w / 2, h / 2);
     ctx.rotate(quarter * (Math.PI / 2));
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = `800 36px ${FONT}`;
     ctx.lineWidth = 6;
     ctx.strokeStyle = INK;
-    ctx.strokeText('CẮM SỔ', 0, 0);
-    ctx.fillStyle = '#fff';
-    ctx.fillText('CẮM SỔ', 0, 0);
+    const labels = [];
+    if (blackout) labels.push(['⚡ MẤT ĐIỆN', '#ffd84a']);
+    if (mortgaged) labels.push(['CẮM SỔ', '#fff']);
+    labels.forEach(([text, color], k) => {
+      const y = (k - (labels.length - 1) / 2) * 48;
+      let fs = 36;
+      ctx.font = `800 ${fs}px ${FONT}`;
+      while (fs > 22 && ctx.measureText(text).width > (landscape ? h - 20 : w - 16)) ctx.font = `800 ${(fs -= 2)}px ${FONT}`;
+      ctx.strokeText(text, 0, y);
+      ctx.fillStyle = color;
+      ctx.fillText(text, 0, y);
+    });
   }
   ctx.restore();
   // Chủ đất không còn tô viền ô: hiện bằng cờ / nhà màu chủ dựng trên ô (buildProperty)
@@ -558,13 +567,16 @@ function init() {
     scene.add(mesh);
     const houses = new THREE.Group();
     mesh.add(houses);
-    return { idx, sq, info, mesh, topMat, ctx, tex, texKey: null, propKey: null, houses, flag: null, flash: 0, lift: 0 };
+    return {
+      idx, sq, info, mesh, topMat, sideMat, sideColor: new THREE.Color(sideColor),
+      ctx, tex, texKey: null, propKey: null, houses, flag: null, flash: 0, lift: 0, dim: 0,
+    };
   });
   const tileMeshes = tiles.map((t) => t.mesh);
 
-  function redrawTile(t, owner, mortgaged, rentLabel) {
+  function redrawTile(t, owner, mortgaged, rentLabel, blackout) {
     if (t.info.corner) drawCornerTile(t.ctx, t.sq);
-    else drawSideTile(t.ctx, t.sq, owner, mortgaged, textRotation(t.info), rentLabel);
+    else drawSideTile(t.ctx, t.sq, owner, mortgaged, textRotation(t.info), rentLabel, blackout);
     t.tex.needsUpdate = true;
   }
 
@@ -1356,6 +1368,14 @@ function init() {
   let fontsKey = 0;
   let assetsKey = 0;
 
+  // Các ô người xem được chọn để phá (đang tới lượt mình, vừa bốc thẻ phá đất); không thì null
+  function pickTargets() {
+    const s = lastState;
+    if (!s || s.phase !== 'disaster' || !s.disasterTargets) return null;
+    const cur = s.players[s.turn];
+    return cur && cur.id === me ? new Set(s.disasterTargets) : null;
+  }
+
   function update(state, meId) {
     lastState = state;
     me = meId;
@@ -1368,10 +1388,11 @@ function init() {
       // Ô có chủ: hiện tiền thuê hiện tại thay cho giá mua (đổi theo số nhà, đủ khu, số ga...)
       const rent = owner && GD.rentInfo ? GD.rentInfo(state.props, t.idx) : null;
       const rentLabel = rent ? rent.label : null;
-      const key = `${owner ? owner.color : ''}|${mortgaged}|${rentLabel}|${fontsKey}|${assetsKey}|${view.name}`;
+      const blackout = !!(st && st.blackout); // bị thẻ Cắt điện: ô tối, chữ MẤT ĐIỆN, không thu tiền thuê
+      const key = `${owner ? owner.color : ''}|${mortgaged}|${blackout}|${rentLabel}|${fontsKey}|${assetsKey}|${view.name}`;
       if (key !== t.texKey) {
         t.texKey = key;
-        redrawTile(t, owner, mortgaged, rentLabel);
+        redrawTile(t, owner, mortgaged, rentLabel, blackout);
       }
       const count = st ? st.houses : 0;
       const propKey = `${owner ? owner.color : ''}|${count}|${mortgaged}`;
@@ -1411,6 +1432,8 @@ function init() {
       if (steps) {
         const end = steps.length ? steps[steps.length - 1].to : from;
         if (end !== p.pos) steps.push({ to: p.pos, fly: true }); // lệch thì bay thẳng tới chỗ đúng
+        // Quân đang đứng yên (vd vừa lật thẻ ở ô cuối) thì bỏ thời gian chờ còn sót lại, đi ngay
+        if (!tok.path.length) tok.wait = 0;
         tok.path.push(...steps);
         // Đường dài (thẻ bắt đi gần hết vòng) thì đi nhanh hơn cho khỏi chờ lâu
         const walking = tok.path.filter((s) => !s.fly).length;
@@ -1598,10 +1621,24 @@ function init() {
 
     // Ô: nhấc khi rê chuột / ô đang chờ mua, nhấp nháy khi quân vừa dừng
     const pending = lastState.phase === 'buy' ? lastState.pendingBuy : null;
+    // Đang chọn ô để phá (thẻ Thiên tai / Có người chống lưng, chỉ người bốc thấy): làm mờ ô không phá được,
+    // ô phá được nhấp nhô mời bấm. Chọn xong (hết giai đoạn này) thì trả lại như cũ.
+    const picks = pickTargets();
     for (const t of tiles) {
-      const want = t.idx === hovered ? 0.12 : t.idx === pending ? 0.07 + 0.04 * Math.sin(clock * 5) : 0;
+      const target = picks && picks.has(t.idx);
+      const want = t.idx === hovered && (!picks || target) ? 0.12
+        : t.idx === pending ? 0.07 + 0.04 * Math.sin(clock * 5)
+          : target ? 0.05 + 0.04 * Math.sin(clock * 5 + t.idx) : 0;
       t.lift += (want - t.lift) * Math.min(1, dt * 12);
       t.mesh.position.y = TILE_H / 2 + t.lift;
+      const dimWant = picks && !target ? 1 : 0;
+      if (t.dim !== dimWant) {
+        t.dim += (dimWant - t.dim) * Math.min(1, dt * 8);
+        if (Math.abs(t.dim - dimWant) < 0.01) t.dim = dimWant;
+        const k = 1 - 0.62 * t.dim;
+        t.topMat.color.setScalar(k);
+        t.sideMat.color.copy(t.sideColor).multiplyScalar(k);
+      }
       if (t.flash > 0) {
         t.flash = Math.max(0, t.flash - dt);
         t.topMat.emissiveIntensity = t.flash * 0.7;

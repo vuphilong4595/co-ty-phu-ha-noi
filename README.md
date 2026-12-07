@@ -73,6 +73,8 @@ Railway và Fly.io làm tương tự. Lưu ý gói miễn phí của Render sẽ
 - Bộ thẻ Vận may và Cơ hội mỗi bộ 17 lá: 16 lá như bản chuẩn, thêm 1 lá tấn công (🌪️ Thiên tai / 🕴️ Có người chống
   lưng). Người bốc chọn 1 ô đất của người khác để phá 1 bậc nhà; đất trống hoặc 1 nhà thì bị san phẳng và chủ mất
   luôn đất. Không phá được khách sạn, ga, điện nước.
+- Bộ Cơ hội còn có thẻ **🔌 Cắt điện**: chọn 1 ô bất kỳ của đối thủ (kể cả khách sạn, ga, điện nước). Ô đó tối lại,
+  ghi "Mất điện", không thu được tiền thuê cho tới khi tất cả người còn chơi đều chạy hết vòng đang đi (qua Xuất phát).
 - Ga tàu: càng nhiều ga tiền vé càng cao. Điện lực và Nước sạch: tiền thuê = xúc xắc × 4 (có cả hai thì × 10).
 - Đổ đôi được đổ tiếp, đổ đôi 3 lần liền thì phải "Đi tù".
 - Đang ở tù: đổ cầu đôi, nộp phạt 50 củ hoặc dùng thẻ "người quen". Sau 3 lượt bắt buộc nộp phạt.

@@ -15,7 +15,13 @@ const io = new Server(server);
 const PORT = process.env.PORT || 3000;
 const PUBLIC = path.join(__dirname, 'public');
 
-app.use(express.static(PUBLIC));
+// Giao diện (html, js, css) luôn hỏi lại server có bản mới không (no-cache + ETag, không đổi thì chỉ trả 304 rất nhẹ).
+// Không có dòng này trình duyệt có thể tự dùng bản cũ đã lưu, sửa game xong người chơi vẫn thấy giao diện cũ.
+app.use(express.static(PUBLIC, {
+  setHeaders(res, file) {
+    if (/\.(html|js|css)$/.test(file)) res.setHeader('Cache-Control', 'no-cache');
+  },
+}));
 // Thư viện 3D (three.js) cho bàn cờ 3D
 const THREE_DIR = path.join(__dirname, 'node_modules', 'three');
 app.use('/vendor/three/build', express.static(path.join(THREE_DIR, 'build')));
