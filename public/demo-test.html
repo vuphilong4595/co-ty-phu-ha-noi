@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Demo thử tính năng - Cờ Tỷ Phú Hà Nội</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    body { display: block; }
+    .demo-page { max-width: 720px; margin: 24px auto; padding: 0 14px; }
+    .demo-page h1 { margin: 0 0 6px; }
+    .demo-list { display: grid; gap: 12px; margin-top: 16px; }
+    .demo-item {
+      background: #fffaf0; border: 2px solid var(--line); border-radius: 14px; padding: 12px 14px;
+      box-shadow: var(--shadow); display: flex; gap: 12px; align-items: center;
+    }
+    .demo-item div { flex: 1; }
+    .demo-item b { font-size: 17px; }
+    .demo-item p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+    .demo-check { margin-top: 18px; font-size: 14px; }
+    .demo-check li { margin: 3px 0; }
+  </style>
+</head>
+<body>
+  <div class="demo-page">
+    <h1>🧪 Demo thử tính năng</h1>
+    <p class="hint">Mỗi nút tạo 1 ván mới với Bot Tèo, đất / nhà / xúc xắc / thẻ bài đã đặt sẵn. Vào ván chỉ cần bấm
+      <b>🎲 Đổ xúc xắc</b> là gặp đúng tình huống. Lần đổ sau đó là ngẫu nhiên như ván thật.</p>
+    <div id="list" class="demo-list">Đang tải...</div>
+    <div class="demo-check">
+      <b>Những thứ cần để ý:</b>
+      <ul>
+        <li>Thẻ phá đất: ô 2–4 nhà bớt 1 nhà; đất trống / 1 nhà bị san phẳng, chủ mất đất; khách sạn, ga, điện nước không có trong danh sách chọn.</li>
+        <li>Đất cắm sổ: ô bị làm mờ nhưng cờ, đầu tàu, nhà máy vẫn màu của chủ.</li>
+        <li>Thông báo tiền: hiện giữa bàn, xếp cột (cũ trên, mới dưới), chỉ hiện khi quân đi xong; mỗi khoản 1 thông báo.</li>
+        <li>Nhật ký: dòng phá đất ghi gọn, có tên người phá và chủ đất.</li>
+      </ul>
+    </div>
+  </div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    (() => {
+      const socket = io();
+      const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      fetch('/api/demo-list').then((r) => r.json()).then((items) => {
+        const box = document.getElementById('list');
+        box.innerHTML = items.map((s) => `<div class="demo-item"><div><b>${esc(s.title)}</b><p>${esc(s.note)}</p></div>
+          <button class="btn btn-big green" data-sc="${esc(s.key)}">▶️ Thử</button></div>`).join('');
+        box.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-sc]');
+          if (!b) return;
+          b.disabled = true;
+          socket.emit('createDemo', { scenario: b.dataset.sc }, (res) => {
+            if (!res || res.error) { alert(res ? res.error : 'Lỗi tạo demo'); b.disabled = false; return; }
+            try { localStorage.setItem(`ctp_token_${res.roomId}`, res.token); } catch { /* bỏ qua */ }
+            location.href = `/room/${res.roomId}`;
+          });
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

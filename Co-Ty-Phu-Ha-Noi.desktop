@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Cờ Tỷ Phú Hà Nội
+Comment=Bật server game và mở trình duyệt
+Exec=gnome-terminal --title="Cờ Tỷ Phú Hà Nội" -- /home/longvp/Documents/CoTyPhu/choi-game.sh
+Icon=applications-games
+Terminal=false
+Categories=Game;

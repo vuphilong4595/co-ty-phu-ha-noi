@@ -1,0 +1,414 @@
+:root {
+  --bg: #f6efe2;
+  --paper: #fffaf0;
+  --board: #d9ecd0;
+  --ink: #2b2118;
+  --muted: #7a6a58;
+  --line: #3b2f25;
+  --accent: #c8102e;
+  --accent2: #f4b400;
+  --ok: #2e9e5b;
+  --radius: 14px;
+  --shadow: 0 6px 20px rgba(60, 40, 20, .15);
+  --b: min(96vw, calc(100vh - 24px), 860px);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+  background: var(--bg) radial-gradient(circle at 20% 0%, #fde8c8 0, transparent 50%);
+  color: var(--ink);
+  min-height: 100vh;
+}
+.hidden { display: none !important; }
+button { font-family: inherit; cursor: pointer; }
+input { font-family: inherit; }
+
+.btn {
+  border: 2px solid var(--line);
+  background: var(--accent2);
+  color: var(--ink);
+  font-weight: 700;
+  padding: 8px 14px;
+  border-radius: 10px;
+  box-shadow: 0 3px 0 var(--line);
+  font-size: 14px;
+  transition: transform .05s;
+}
+.btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--line); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.red { background: var(--accent); color: #fff; }
+.btn.green { background: var(--ok); color: #fff; }
+.btn.ghost { background: var(--paper); }
+.btn-big { font-size: 18px; padding: 12px 22px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.hint { color: var(--muted); font-size: 14px; }
+
+/* ----- màn hình ----- */
+.screen { padding: 16px; }
+.hero { max-width: 560px; margin: 8vh auto; text-align: center; }
+.hero-icons { font-size: 40px; letter-spacing: 6px; animation: bob 2.5s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-8px); } }
+.hero h1 { font-size: clamp(36px, 9vw, 64px); margin: 12px 0; line-height: 1.05; font-weight: 800; }
+.hero h1 span { color: var(--accent); display: block; }
+.tagline { font-size: 18px; margin-bottom: 28px; }
+
+.card { background: var(--paper); border: 2px solid var(--line); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); }
+.narrow { max-width: 480px; margin: 6vh auto; }
+.card h2 { margin-top: 0; }
+label, .label { display: block; font-weight: 600; margin: 12px 0 6px; }
+label input, .share input, .chat-form input, .modal input[type=number], .modal select {
+  width: 100%; padding: 10px; border: 2px solid var(--line); border-radius: 10px; font-size: 16px; background: #fff; margin-top: 4px;
+}
+.piece-picker { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.piece-picker button { font-size: 28px; width: 52px; height: 52px; border-radius: 12px; border: 2px solid #ccc; background: #fff; }
+.piece-picker button.sel { border-color: var(--accent); background: #ffe9a8; transform: scale(1.08); }
+.piece-picker button:disabled { opacity: .25; }
+.room-code { background: var(--ink); color: var(--accent2); padding: 2px 10px; border-radius: 8px; font-family: monospace; letter-spacing: 2px; }
+.share { display: flex; gap: 8px; align-items: center; }
+.share input { margin: 0; font-size: 13px; }
+.share .btn { white-space: nowrap; }
+.lobby-players { list-style: none; padding: 0; }
+.lobby-players li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: #fff; margin-bottom: 6px; border: 1px solid #e6dccb; }
+.lobby-players .pc { font-size: 24px; }
+.dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+.tag { font-size: 12px; background: #eee; border-radius: 6px; padding: 1px 6px; }
+.lobby-players .bot-rm { margin-left: auto; padding: 2px 9px; font-size: 13px; }
+
+/* ----- bàn chơi ----- */
+#game { display: flex; gap: 16px; align-items: flex-start; justify-content: center; padding: 12px; }
+.board-wrap { flex: 0 0 auto; }
+.board {
+  width: var(--b); height: var(--b);
+  display: grid;
+  grid-template-columns: 1.5fr repeat(9, 1fr) 1.5fr;
+  grid-template-rows: 1.5fr repeat(9, 1fr) 1.5fr;
+  background: var(--line);
+  gap: 1px;
+  border: 3px solid var(--line);
+  border-radius: 8px;
+  font-size: calc(var(--b) / 92);
+  box-shadow: var(--shadow);
+}
+.cell {
+  background: var(--tile-bg, var(--paper)); /* ô đất: màu pastel của khu (client.js đặt --tile-bg) */
+  position: relative;
+  display: flex; flex-direction: column; align-items: center;
+  text-align: center;
+  overflow: hidden;
+  cursor: pointer;
+  line-height: 1.1;
+}
+.cell:hover { filter: brightness(.96); }
+.cell .strip { width: 100%; height: 22%; flex: 0 0 auto; border-bottom: 1px solid var(--line); }
+.cell .nm { font-weight: 600; padding: 2px; flex: 1 1 auto; display: flex; align-items: center; justify-content: center; }
+.cell .ic { font-size: 2.2em; margin-top: 4%; }
+.cell .pr { font-size: .9em; color: var(--muted); padding-bottom: 2px; }
+.cell .pr.rent { color: #a61b29; font-weight: 800; white-space: nowrap; } /* ô có chủ: tiền thuê hiện tại */
+.cell .hs { position: absolute; top: 1px; left: 0; right: 0; font-size: 1em; letter-spacing: -2px; }
+.cell.corner .ic { font-size: 3.2em; margin-top: 10%; }
+.cell.corner .nm { font-weight: 800; font-size: 1.15em; }
+.cell.owned::after {
+  content: ''; position: absolute; inset: 0; border: .45em solid var(--own); pointer-events: none; opacity: .85;
+}
+.cell.mortgaged { background: repeating-linear-gradient(45deg, #eee, #eee 6px, #ddd 6px, #ddd 12px); }
+/* Cặp Điện lực / Nước sạch: nền chấm bi xanh thép + dải sọc chéo chung (khớp bàn 3D) */
+.cell.util:not(.mortgaged) { background: radial-gradient(rgba(91, 124, 153, .25) 1.4px, transparent 1.6px) 0 0 / 7px 7px, #e6f0f5; }
+.cell .util-strip { background: repeating-linear-gradient(-45deg, #5b7c99 0 4px, #eef4f8 4px 8px); }
+/* 4 nhà ga: gạch lát sân ga (ô vuông xám kem xen nhau) + dải đường ray chung (2 thanh ray trên tà vẹt), khớp bàn 3D */
+.cell.rail:not(.mortgaged) { background: repeating-conic-gradient(#e3dfd6 0 25%, #ece9e2 0 50%) 0 0 / 10px 10px; }
+.cell .rail-strip {
+  background:
+    linear-gradient(#5d6670, #5d6670) 0 28% / 100% 12% no-repeat,
+    linear-gradient(#5d6670, #5d6670) 0 72% / 100% 12% no-repeat,
+    repeating-linear-gradient(90deg, #8a5a33 0 3px, transparent 3px 8px) 0 50% / 100% 80% no-repeat,
+    #cfc6b8;
+}
+.cell.mortgaged .nm::after { content: ' 🏦'; }
+.cell.landing { animation: flash 1s ease-out; }
+@keyframes flash { 0% { background: #fff3a0; } }
+.tk {
+  position: absolute; bottom: 2px; left: 0; right: 0;
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 1px; pointer-events: none;
+}
+.token {
+  font-size: 1.8em; width: 1.5em; height: 1.5em; line-height: 1.5em; text-align: center;
+  border-radius: 50%; background: #fff; border: .18em solid var(--c);
+  box-shadow: 0 2px 3px rgba(0,0,0,.3);
+  transition: transform .15s;
+}
+.token.me { transform: scale(1.15); }
+.token.jailed { filter: grayscale(.6); }
+
+.center {
+  grid-column: 2 / 11; grid-row: 2 / 11;
+  background: var(--board);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 3%; gap: 2%; text-align: center;
+  font-size: calc(var(--b) / 55);
+  overflow: hidden;
+}
+.center .logo { font-weight: 800; font-size: 2.4em; color: var(--accent); transform: rotate(-4deg); line-height: 1; text-shadow: 2px 2px 0 #fff; }
+.center .logo small { display: block; font-size: .45em; color: var(--ink); letter-spacing: 3px; }
+.dice { display: flex; gap: .6em; }
+.die {
+  width: 2.4em; height: 2.4em; background: #fff; border: 2px solid var(--line); border-radius: .4em;
+  font-size: 1.4em; display: flex; align-items: center; justify-content: center; font-weight: 800;
+  box-shadow: 0 3px 0 var(--line);
+}
+.die.roll { animation: roll .5s ease-out; }
+@keyframes roll { 0% { transform: rotate(-200deg) scale(.5); } 100% { transform: none; } }
+.status { font-size: 1.05em; font-weight: 600; min-height: 1.3em; }
+.actions { display: flex; flex-wrap: wrap; gap: .5em; justify-content: center; }
+.actions .btn { font-size: max(13px, .9em); }
+.card-pop {
+  background: #fff; border: 2px dashed var(--accent); border-radius: 10px; padding: .6em .9em; max-width: 90%;
+  font-size: .95em; animation: pop .35s ease-out;
+}
+.card-pop b { color: var(--accent); }
+@keyframes pop { 0% { transform: scale(.6); opacity: 0; } }
+.winner { font-size: 1.6em; font-weight: 800; }
+
+/* ----- panel bên phải ----- */
+.panel {
+  width: 340px; max-width: 100%;
+  height: var(--b);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.players { display: flex; flex-direction: column; gap: 6px; }
+.pcard {
+  background: var(--paper); border: 2px solid #e2d6c2; border-radius: 12px; padding: 6px 10px;
+  display: grid; grid-template-columns: auto 1fr auto; gap: 2px 8px; align-items: center;
+}
+.pcard.turn { border-color: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 30%, transparent); }
+.pcard.dead { opacity: .5; }
+.pcard .pc { font-size: 26px; grid-row: span 2; }
+.pcard .pn { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pcard .pm { font-weight: 800; }
+.pcard .pm.neg { color: var(--accent); }
+.pcard .chips { grid-column: 2 / 4; display: flex; flex-wrap: wrap; gap: 2px; }
+.chip { width: 14px; height: 14px; border-radius: 3px; border: 1px solid rgba(0,0,0,.3); cursor: pointer; font-size: 9px; line-height: 12px; text-align: center; color: #fff; }
+.chip.mort { opacity: .35; }
+.tabs { display: flex; gap: 4px; }
+.tab { flex: 1; border: 2px solid var(--line); background: #fff; border-radius: 10px 10px 0 0; padding: 6px; font-weight: 600; }
+.tab.active { background: var(--accent2); }
+.tab-body { flex: 1 1 auto; min-height: 140px; background: var(--paper); border: 2px solid var(--line); border-radius: 10px; overflow-y: auto; padding: 8px; font-size: 13px; display: flex; flex-direction: column; }
+.log div { padding: 3px 0; border-bottom: 1px dotted #e0d4c0; }
+.chat-list { flex: 1; overflow-y: auto; }
+.chat-list div { padding: 3px 0; }
+.chat-form { display: flex; gap: 6px; margin-top: 6px; }
+.chat-form input { margin: 0; font-size: 14px; padding: 8px; }
+.badge { background: var(--accent); color: #fff; border-radius: 10px; padding: 0 6px; font-size: 11px; }
+.trade-card { background: #fff8d6; border: 2px solid var(--accent2); border-radius: 10px; padding: 8px; font-size: 13px; margin-bottom: 6px; }
+.trade-card .row { justify-content: flex-start; margin-top: 6px; }
+
+/* ----- modal ----- */
+.modal { position: fixed; inset: 0; background: rgba(30, 20, 10, .5); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+.modal-box { background: var(--paper); border: 3px solid var(--line); border-radius: var(--radius); width: 100%; max-width: 420px; max-height: 90vh; overflow-y: auto; box-shadow: var(--shadow); }
+.modal-head { padding: 14px 16px; color: #fff; font-weight: 800; font-size: 20px; border-bottom: 3px solid var(--line); position: relative; }
+.modal-head small { display: block; font-weight: 600; font-size: 12px; opacity: .9; }
+.modal-close { position: absolute; right: 10px; top: 10px; background: rgba(255,255,255,.85); border: 0; border-radius: 50%; width: 30px; height: 30px; font-size: 16px; }
+.modal-body { padding: 14px 16px; }
+.modal-body table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 8px 0; }
+.modal-body td { padding: 3px 0; border-bottom: 1px dotted #ddd; }
+.modal-body td:last-child { text-align: right; font-weight: 600; }
+.desc { font-style: italic; color: var(--muted); }
+.trade-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.trade-cols h4 { margin: 8px 0 4px; }
+.trade-cols label { font-weight: 400; margin: 2px 0; display: flex; gap: 6px; align-items: center; font-size: 13px; }
+.trade-cols label input[type=checkbox] { width: auto; margin: 0; flex: 0 0 auto; }
+.trade-cols label.money { display: block; font-weight: 600; margin-top: 8px; }
+
+.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 12px; z-index: 60; box-shadow: var(--shadow); max-width: 90vw; text-align: center; }
+
+@media (max-width: 1100px) {
+  :root { --b: min(calc(100vw - 16px), 860px); }
+  #game { flex-direction: column; align-items: center; padding: 8px; }
+  .panel { width: var(--b); height: auto; }
+  .tab-body { max-height: 300px; }
+  .players { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+}
+@media (max-width: 520px) {
+  .players { grid-template-columns: 1fr; }
+  .center .actions .btn-big { font-size: 15px; padding: 8px 14px; }
+}
+
+/* ----- huy hiệu, đấu giá, đồng hồ, tuỳ chọn ----- */
+.badge-ic { width: 1em; height: 1em; vertical-align: middle; display: inline-block; }
+.badge-ic.sm { width: 18px; height: 18px; }
+.cell .ic .badge-ic { width: 1em; height: 1em; filter: drop-shadow(0 1px 1px rgba(0,0,0,.3)); }
+.auction { background: #fff; border: 3px solid var(--accent); border-radius: 12px; padding: .6em .9em; width: 92%; display: flex; flex-direction: column; gap: .4em; animation: pop .3s ease-out; }
+.auction-title { font-size: 1.1em; }
+.auction-high { font-size: 1.15em; }
+.auction .actions { gap: .4em; }
+.bid-custom { display: inline-flex; gap: 4px; }
+.bid-custom input { width: 7em; padding: 6px; border: 2px solid var(--line); border-radius: 8px; font-size: max(13px, .9em); }
+.link { text-decoration: underline; cursor: pointer; }
+.turn-clock { font-size: .95em; }
+.clock { font-variant-numeric: tabular-nums; }
+.clock.urgent { color: var(--accent); animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: .4; } }
+.meta { font-size: .8em; color: var(--muted); }
+.ranking { text-align: left; margin: .3em 0; font-size: .95em; }
+.worth { grid-column: 2 / 4; font-size: 12px; color: var(--muted); }
+.panel-top { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 4px; }
+.panel-top .btn { padding: 4px 10px; font-size: 13px; }
+.settings { margin: 12px 0; }
+.settings h3 { margin: 8px 0; font-size: 16px; }
+.set-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px dotted #e0d4c0; }
+.set-label { font-weight: 600; font-size: 14px; }
+.set-label small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+.set-row select { padding: 6px; border: 2px solid var(--line); border-radius: 8px; font-family: inherit; font-size: 14px; background: #fff; max-width: 55%; }
+.rules h4 { margin: 14px 0 4px; }
+.rules ul { margin: 0; padding-left: 20px; font-size: 14px; }
+.rules li { margin: 3px 0; }
+.rules p { margin: 0; font-size: 14px; }
+
+/* ----- bàn cờ 3D (board3d.js), bật bằng class mode-3d trên body ----- */
+/* Bàn nhìn chéo thì bè ngang, nên khung 3D nằm ngang và dùng hết chỗ trống cạnh bảng bên phải */
+:root {
+  --b3w: min(calc(100vw - 340px - 52px), 1500px);
+  --b3h: calc(100vh - 24px);
+}
+@media (max-width: 1100px) {
+  /* Màn nhỏ / dọc: bàn nhìn thẳng (board3d.js tự chọn), rộng hết màn và cao hết phần còn lại
+     sau bảng nút gọn + hàng người chơi (~235px), để cả ván nằm gọn trong một màn hình */
+  :root { --b3w: calc(100vw - 12px); --b3h: max(260px, calc(100vh - 235px)); }
+  @supports (height: 100svh) {
+    :root { --b3h: max(260px, calc(100svh - 235px)); } /* svh: trừ thanh địa chỉ của trình duyệt điện thoại */
+  }
+}
+@media (min-width: 1101px) {
+  .mode-3d .panel { height: var(--b3h); }
+}
+.board-wrap { position: relative; }
+.board3d { display: none; }
+.mode-3d .board-wrap { width: var(--b3w); height: var(--b3h); }
+.mode-3d .board3d {
+  display: block; position: absolute; inset: 0; border-radius: 18px; overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 50%, rgba(30, 20, 10, .05) 30%, rgba(30, 20, 10, .45) 100%),
+    linear-gradient(rgba(40, 28, 16, .22), rgba(40, 28, 16, .22)),
+    url(/assets/bg.webp) center / cover,
+    #6b5440;
+  box-shadow: var(--shadow);
+}
+.board3d canvas { display: block; width: 100%; height: 100%; touch-action: manipulation; }
+.board3d canvas.hover { cursor: pointer; }
+.board3d .view-toggle { position: absolute; top: 8px; right: 8px; z-index: 3; padding: 4px 10px; font-size: 13px; }
+.board3d[data-view="diagonal"] .view-toggle { display: none; } /* máy tính: luôn nhìn cả bàn */
+.mode-3d .board {
+  position: absolute; inset: 0; display: block; width: auto; height: auto;
+  background: none; border: 0; box-shadow: none; pointer-events: none; z-index: 2;
+}
+.mode-3d .board .cell { display: none; }
+/* Xem 3D: bảng điều khiển (#center) được client.js dời ra đầu cột phải, không che bàn cờ */
+.mode-3d .center {
+  position: static; transform: none; width: 100%; max-height: none; flex: 0 0 auto;
+  overflow: visible; font-size: 15px;
+  background: var(--paper); border: 2px solid var(--line); border-radius: 14px; box-shadow: var(--shadow);
+  padding: .7em .8em; gap: .5em;
+}
+.mode-3d .center .dice, .mode-3d .center .logo { display: none; }
+.mode-3d .center .auction { width: 100%; }
+
+/* Màn nhỏ: bảng điều khiển ra dưới bàn cờ (không che bàn), gọn để dành chỗ cho bàn cờ */
+@media (max-width: 1100px) {
+  #game { gap: 6px; padding: 6px; }
+  .mode-3d .board-wrap { height: auto; }
+  .mode-3d .board3d { position: relative; inset: auto; height: var(--b3h); }
+  /* Bảng điều khiển gọn: xúc xắc + dòng trạng thái cùng một hàng, nút ở hàng dưới */
+  .mode-3d .center {
+    display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .4em .6em;
+    font-size: 14px; padding: .45em .6em; border-radius: 12px;
+  }
+  .mode-3d .center > * { grid-column: 1 / -1; }
+  .mode-3d .center > .dice { display: flex; grid-column: 1; grid-row: 1; gap: .3em; } /* bàn theo quân có thể không thấy xúc xắc 3D */
+  .mode-3d .center > .status { grid-column: 2; grid-row: 1; text-align: left; font-size: 1em; }
+  .mode-3d .center .die { width: 1.9em; height: 1.9em; font-size: 1.05em; box-shadow: 0 2px 0 var(--line); }
+  .mode-3d .center .actions { gap: .35em; }
+  .mode-3d .center .actions .btn, .mode-3d .center .actions .btn-big { font-size: 13px; padding: 5px 9px; white-space: nowrap; }
+  .mode-3d .center .actions [data-prop] { display: none; } /* "Xem" đất: bấm thẳng vào ô trên bàn là xem được */
+  .mode-3d .center .meta, .mode-3d .center .hint { display: none; }
+  .mode-3d .center .card-pop { font-size: .9em; padding: .4em .6em; }
+  .mode-3d .center .auction { width: 100%; padding: .4em .6em; }
+  /* Người chơi: một hàng ngang thẻ nhỏ, vuốt ngang nếu đông người */
+  .panel { gap: 6px; }
+  .panel-top .btn { padding: 3px 8px; font-size: 12px; }
+  .players { display: flex !important; flex-direction: row; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+  .pcard { flex: 0 0 auto; min-width: 140px; padding: 3px 8px 3px 4px; grid-template-columns: auto auto; gap: 0 6px; border-radius: 10px; }
+  .pcard .pc .pawn { width: 20px; height: 27px; }
+  .pcard .pn { font-size: 13px; max-width: 120px; }
+  .pcard .pm { grid-column: 2; font-size: 13px; }
+  .pcard .chips { grid-column: 1 / -1; }
+  .pcard .chip { width: 10px; height: 10px; font-size: 7px; line-height: 9px; }
+  .pcard .worth { display: none; }
+  .money-pop { max-width: 230px; padding: 4px 10px 4px 5px; }
+  .money-pop b { font-size: 14px; }
+  .money-pop small { font-size: 11px; }
+  .money-pop .mp-pc .pawn { width: 18px; height: 24px; }
+}
+
+/* Nhật ký / Chat thu gọn thành 2 nút ở hàng nút trên cùng cột phải; bấm mới mở ra (client.js setPanelView) */
+.panel-top .btn.on { background: var(--accent2); }
+/* Hộp thoại Nhật ký / Chat: như bảng Luật chơi nhưng hơi trong suốt, nhìn xuyên thấy bàn cờ */
+.side-dialog { background: rgba(30, 20, 10, .22); }
+.side-box {
+  background: rgba(255, 250, 240, .8); backdrop-filter: blur(3px);
+  display: flex; flex-direction: column; max-height: 80vh; overflow: hidden;
+}
+.side-box .modal-head { flex: 0 0 auto; }
+.side-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 10px 12px 12px; }
+.side-body .tab-body {
+  flex: 1 1 auto; min-height: 45vh; max-height: 62vh; margin: 0; padding: 0 4px;
+  background: transparent; border: 0; border-radius: 0; font-size: 14px;
+}
+/* Nhật ký gọn: chia theo lượt, biểu tượng thẳng cột, tên người chơi gạch chân màu của họ */
+.side-body .log .lg { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; border-bottom: 1px dotted rgba(120, 100, 80, .25); }
+.side-body .log .lg-ic { flex: 0 0 1.5em; text-align: center; }
+.side-body .log .lg-tx { flex: 1 1 auto; }
+.side-body .log .lg-turn {
+  margin-top: 10px; padding: 2px 0; border-bottom: 2px solid rgba(59, 47, 37, .35);
+  font-size: 12px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .4px;
+}
+.side-body .log .lg-turn:first-child { margin-top: 0; }
+.lg-name { font-weight: 800; text-decoration: underline; text-decoration-color: var(--c); text-decoration-thickness: 3px; text-underline-offset: 2px; }
+.side-body .chat-form input { background: rgba(255, 255, 255, .9); }
+.panel-top .badge { margin-left: 2px; }
+
+/* ----- thông báo tiền vào / tiền ra (treo 2 giây, né bảng giữa bàn) ----- */
+/* Cột thông báo tiền ở giữa khung bàn cờ (client.js popStack): sớm ở trên, muộn ở dưới */
+#money-pops {
+  position: fixed; z-index: 40; pointer-events: none; transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+}
+.money-pop {
+  position: relative; pointer-events: none;
+  display: flex; align-items: center; gap: 8px; max-width: 280px;
+  padding: 5px 12px 5px 6px; border-radius: 14px;
+  background: rgba(255, 252, 245, .97); border: 2px solid var(--line); border-left: 7px solid var(--c);
+  box-shadow: 0 6px 18px rgba(40, 25, 10, .28); line-height: 1.2;
+  animation: mp-in .25s ease-out;
+}
+.money-pop b { display: block; font-size: 16px; font-weight: 800; white-space: nowrap; }
+.money-pop.gain b { color: var(--ok); }
+.money-pop.loss b { color: var(--accent); }
+.money-pop small { display: block; font-size: 12px; color: var(--muted); }
+.money-pop .mp-peer span { font-weight: 800; }
+.money-pop .mp-pc { font-size: 26px; flex: 0 0 auto; }
+.money-pop .mp-pc .pawn { width: 22px; height: 30px; }
+.money-pop.out { opacity: 0; transform: translateY(-10px); transition: opacity .35s, transform .35s; }
+@keyframes mp-in { from { opacity: 0; transform: translateY(10px) scale(.9); } }
+
+/* ----- hình nộm màu của người chơi (thay cho quân/emoji) ----- */
+.pawn { width: 1em; height: 1.33em; vertical-align: middle; display: inline-block; pointer-events: none; }
+.pawn.sm { width: .78em; height: 1.04em; vertical-align: -.15em; }
+.piece-picker .pawn { width: 26px; height: 35px; }
+.color-picker button.sel { background: #fff3c4; }
+/* Chọn hình dáng nhân vật: biểu tượng + tên ngắn */
+.shape-picker button { width: 64px; height: 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 2px; }
+.shape-picker .shape-ic { font-size: 26px; line-height: 1; }
+.shape-picker small { font-size: 11px; font-weight: 600; white-space: nowrap; }
+.shape-picker button.sel { background: #fff3c4; }
+.lobby-players .pc .pawn, .pcard .pc .pawn { width: 24px; height: 32px; }
+.token .pawn { width: 70%; height: 86%; margin-top: 4%; }

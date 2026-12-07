@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Demo các bậc nhà - Cờ Tỷ Phú Hà Nội</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    /* Trang xem thử: bàn 3D chiếm cả màn hình, chú thích nổi ở góc */
+    body { margin: 0; }
+    .demo-wrap { position: fixed; inset: 0; }
+    .demo-wrap .board-wrap { width: 100vw !important; height: 100vh !important; }
+    .legend {
+      position: fixed; left: 12px; top: 12px; z-index: 5; max-width: 330px;
+      background: rgba(255, 250, 240, .95); border: 2px solid var(--line); border-radius: 14px;
+      padding: 10px 14px; font-size: 14px; box-shadow: var(--shadow);
+    }
+    .legend h3 { margin: 0 0 6px; font-size: 16px; }
+    .legend ol { margin: 0; padding-left: 20px; }
+    .legend li { margin: 3px 0; }
+    .legend .hint { margin-top: 6px; }
+  </style>
+</head>
+<body class="mode-3d">
+  <div class="demo-wrap"><div class="board-wrap"><div id="board" class="board"></div></div></div>
+  <div class="legend">
+    <h3>🏠 Demo các bậc nhà (cả 4 cạnh)</h3>
+    <ol>
+      <li>Mới mua → cắm cờ</li>
+      <li>1 nhà → nhà vuông nhỏ, mái chóp</li>
+      <li>2 nhà → nhà dài mái dốc, ống khói</li>
+      <li>3 nhà → nhà chữ L</li>
+      <li>4 nhà → lâu đài nhỏ (2 tháp, không cờ)</li>
+      <li>Khách sạn → lâu đài, cờ trên đỉnh</li>
+      <li>4 nhà ga → đầu tàu hoả (có chủ là có luôn)</li>
+      <li>Điện lực, Nước sạch → cùng một kiểu nhà máy (có chủ là có luôn)</li>
+      <li>Đang cắm sổ → ô đất bị làm mờ, cờ vẫn màu chủ (Phố Hàng Bạc)</li>
+      <li>Đất phủ màu pastel của khu</li>
+    </ol>
+    <p class="hint">Mỗi cạnh bàn đều có cờ, 1–4 nhà và khách sạn. Mái nhà / cờ / hình nộm là màu chủ đất:</p>
+    <ul id="demo-players" class="demo-players"></ul>
+  </div>
+  <style>
+    .demo-players { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; font-size: 13px; }
+    .demo-players li { display: flex; align-items: center; gap: 6px; }
+    .demo-players i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; border: 1px solid rgba(0, 0, 0, .3); }
+  </style>
+
+  <script src="/game-data.js"></script>
+  <script>
+    // Trạng thái ván giả để xem thử (không kết nối server)
+    (() => {
+      const GD = window.GameData;
+      const C = GD.PLAYER_COLORS;
+      const mk = (id, name, color, pos, shape) => ({
+        id, name, color, pos, shape, money: 1500, inJail: false, jailTurns: 0, jailCards: 0, bankrupt: false, connected: true, isBot: false,
+      });
+      // Đủ 6 người chơi, mỗi người một màu trong bộ màu người chơi, đứng rải quanh bàn
+      const NAMES = ['Minh Phương', 'Bot Tèo', 'Lan', 'Hùng', 'Mai', 'Đức'];
+      const POS = [1, 6, 9, 3, 8, 7];
+      const SHAPES = ['rabbit', 'poo', 'corgi', 'penguin', 'pawn', 'rabbit'];
+      const players = C.map((color, k) => mk('p' + k, NAMES[k], color, POS[k], SHAPES[k]));
+      const props = {};
+      GD.BOARD.forEach((sq, i) => { if (sq.price) props[i] = { owner: null, houses: 0, mortgaged: false }; });
+      const own = (i, k, houses = 0, mortgaged = false) => Object.assign(props[i], { owner: 'p' + k, houses, mortgaged });
+      // Mỗi người vài khu, mỗi khu có đủ bậc nhà để thấy màu trên cờ / nhà / lâu đài / đầu tàu / nhà máy
+      own(1, 0, 0); own(3, 0, 1); // Nâu: cờ, 1 nhà
+      own(5, 1, 0); own(6, 1, 2); own(8, 1, 3); own(9, 1, 4); // Ga Hà Nội + Xanh nhạt: 2, 3, 4 nhà
+      own(11, 2, 5); own(12, 2, 0); own(13, 2, 0, true); own(14, 2, 2); // Hồng: khách sạn, cắm sổ, 2 nhà + Điện lực
+      own(15, 3, 0); own(16, 3, 1); own(18, 3, 3); own(19, 3, 4); // Ga Long Biên + Cam: 1, 3, 4 nhà
+      own(21, 4, 1); own(23, 4, 2); own(24, 4, 5); own(25, 4, 0); // Đỏ: 1, 2 nhà, khách sạn + Ga Cát Linh
+      own(26, 5, 3); own(27, 5, 4); own(28, 5, 0); own(29, 5, 0); // Vàng: 3, 4 nhà, cờ + Nước sạch
+      own(31, 0, 5); own(32, 0, 1); own(34, 0, 2); own(35, 0, 0); // Xanh lá: khách sạn, 1, 2 nhà + Ga Nhổn
+      own(37, 3, 4); own(39, 3, 3); // Xanh đậm: 4, 3 nhà
+      document.getElementById('demo-players').innerHTML = players
+        .map((p, k) => {
+          const shape = GD.PLAYER_SHAPES.find((s) => s.id === p.shape);
+          return `<li><i style="background:${p.color}"></i>${p.name} · ${GD.PLAYER_COLOR_NAMES[k]} · ${shape.icon} ${shape.name}</li>`;
+        }).join('');
+      window.DEMO_STATE = {
+        id: 'DEMO', phase: 'roll', turn: 0, players, props, log: [], chat: [], dice: [3, 4],
+        moveTrail: null, pendingBuy: null, auction: null, trades: [], bank: { houses: 32, hotels: 12 }, settings: {},
+      };
+      const start = () => {
+        const B = window.Board3D;
+        if (!B || !B.ok) return;
+        B.setActive(true);
+        B.update(window.DEMO_STATE, 'p0');
+      };
+      window.addEventListener('board3d-ready', start);
+    })();
+  </script>
+  <script type="importmap">
+    { "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/addons/" } }
+  </script>
+  <script type="module" src="/board3d.js"></script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+node_modules/
+*.deb
+# Bản chạy liền (node.exe, cloudflared.exe) quá nặng cho git: đóng gói sẵn trong mục Releases của repo
+runtime/*.exe

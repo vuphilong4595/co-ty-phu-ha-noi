@@ -1,0 +1,116 @@
+# 🎲 Cờ Tỷ Phú Hà Nội
+
+Cờ tỷ phú phố phường Hà Nội, chơi online 2–6 người, không cần đăng nhập. Tạo phòng xong gửi link cho nhau là chơi được.
+
+## Chạy trên máy
+
+Cần Node.js 18 trở lên (tải ở https://nodejs.org).
+
+```bash
+npm install
+npm start
+```
+
+Mở http://localhost:3000 và bấm **Tạo phòng mới**. Để thử một mình, mở link phòng ở vài tab hoặc cửa sổ ẩn danh khác nhau (mỗi tab là một người chơi).
+
+**Chơi với máy:** ở phòng chờ, chủ phòng bấm **🤖 Thêm bot** (bấm ✕ cạnh bot để bỏ). Bot dùng đúng các nút như người thật: đổ xúc xắc, mua đất, đấu giá, xây nhà, cắm sổ khi nợ, trả lời kèo trao đổi (chỉ chốt kèo có lời, không bán ô cuối khu cho người khác gom đủ). Bot chỉ chơi khi còn ít nhất một người thật đang mở phòng. Bộ não của bot nằm trong `bot.js`.
+
+Chơi cùng bạn bè trong cùng mạng Wi-Fi: gửi link dạng `http://<IP-máy-bạn>:3000/room/XXXXXX`.
+
+Thử nhanh từng tính năng (thẻ phá đất, thông báo tiền...): mở http://localhost:3000/demo-test.html, chọn kịch bản.
+
+Kiểm tra luật chơi tự động (bot chơi 300 ván):
+
+```bash
+npm test
+```
+
+## Chép sang máy khác (không cần cài gì)
+
+**Cách nhanh nhất:** vào mục **Releases** của repo này, tải file `CoTyPhu-Windows.zip` (đã có sẵn `node_modules` và `runtime`),
+giải nén ra máy Windows 10/11 64-bit rồi bấm đúp `choi-game.bat`.
+
+Hoặc chép **nguyên cả thư mục game** (kể cả `node_modules` và `runtime`) sang máy khác rồi bấm đúp `choi-game.bat`.
+Repo không chứa `runtime\node.exe` và `runtime\cloudflared.exe` (quá nặng cho git); tải bản zip ở Releases để có đủ.
+
+- Máy chưa cài Node.js: tự dùng `runtime\node.exe` (bản chạy liền, không cần cài, không cần quyền admin).
+- Máy chưa cài cloudflared: tự dùng `runtime\cloudflared.exe` để mở link cho bạn bè ở xa.
+- Máy đã cài sẵn thì dùng bản đã cài. Xem phiên bản và nguồn trong `runtime\README.txt`.
+- Lần đầu chạy, Windows có thể hỏi cho Node.js qua tường lửa: bấm Cho phép để bạn bè cùng Wi-Fi vào được.
+
+## Bật nhanh (khuyên dùng)
+
+Chạy `./choi-game.sh` (hoặc bấm đúp `Co-Ty-Phu-Ha-Noi.desktop`). Script tự cài thư viện, bật server, mở đường hầm Cloudflare và in ra **link cho bạn bè ở xa** dạng `https://....trycloudflare.com`.
+
+- Cần cài `cloudflared` một lần. Chưa cài thì game vẫn chạy, chỉ chơi được trong mạng nội bộ.
+- Chỉ chơi trong mạng nhà, không mở đường hầm: `./choi-game.sh --lan`
+- Link công khai đổi mỗi lần bật lại. Máy phải bật suốt lúc chơi.
+- Nhật ký server và đường hầm nằm ở `/tmp/cotyphu-<tên-user>/`.
+
+## Đưa lên mạng cố định (miễn phí)
+
+Game cần một server Node chạy liên tục (không dùng được hosting tĩnh như GitHub Pages). Ví dụ với **Render.com**:
+
+1. Đẩy thư mục này lên một repo GitHub.
+2. Trên Render: New → Web Service → chọn repo.
+3. Build command: `npm install`. Start command: `npm start`.
+4. Xong sẽ có link dạng `https://ten-game.onrender.com`, gửi cho bạn bè.
+
+Railway và Fly.io làm tương tự. Lưu ý gói miễn phí của Render sẽ "ngủ" khi không ai truy cập, lần mở đầu tiên mất khoảng 30–60 giây.
+
+## Luật chơi chính
+
+- Mỗi người bắt đầu với 1.500 củ, đi qua Xuất phát nhận 200 củ.
+- Dừng ở đất chưa có chủ thì được mua. Không mua thì đất vẫn để trống (bật tuỳ chọn đấu giá thì đất được **đấu giá** cho cả bàn, kể cả người vừa từ chối).
+- Dừng ở đất người khác thì trả tiền thuê.
+- Gom đủ một khu màu thì tiền thuê đất trống gấp đôi và được xây nhà. Chỉ xây ở ô mình vừa dừng chân trong lượt:
+  lần đầu đứng vào ô trống chỉ được mua; lần sau đứng vào thì xây thoải mái tới 4 nhà; khách sạn phải đợi lần đứng vào
+  sau nữa. Không cần xây đều các ô trong khu.
+- Ngân hàng chỉ có 32 nhà và 12 khách sạn. Hết thì phải đợi người khác bán lại.
+- Cắm sổ được nửa giá đất, chuộc lại mất thêm 10% lãi. Nhận đất đang cắm sổ (trao đổi, phá sản) phải nộp ngay 10% lãi.
+- Bộ thẻ Vận may và Cơ hội mỗi bộ 17 lá: 16 lá như bản chuẩn, thêm 1 lá tấn công (🌪️ Thiên tai / 🕴️ Có người chống
+  lưng). Người bốc chọn 1 ô đất của người khác để phá 1 bậc nhà; đất trống hoặc 1 nhà thì bị san phẳng và chủ mất
+  luôn đất. Không phá được khách sạn, ga, điện nước.
+- Ga tàu: càng nhiều ga tiền vé càng cao. Điện lực và Nước sạch: tiền thuê = xúc xắc × 4 (có cả hai thì × 10).
+- Đổ đôi được đổ tiếp, đổ đôi 3 lần liền thì phải "Đi tù".
+- Đang ở tù: đổ cầu đôi, nộp phạt 50 củ hoặc dùng thẻ "người quen". Sau 3 lượt bắt buộc nộp phạt.
+- Nợ tiền thì phải bán nhà hoặc cắm sổ đỏ. Không đủ thì phá sản, tài sản về tay chủ nợ.
+- Người cuối cùng còn trụ lại là Tỷ Phú Hà Nội. Luật nhà (mặc định bật): ai gom đủ 4 nhà ga là thắng ngay.
+- Bấm vào bất kỳ ô đất nào để xem chi tiết, xây nhà, cắm sổ hoặc chuộc sổ.
+- Nút 🤝 Trao đổi để gạ kèo đổi đất và tiền với người khác.
+- Ai mất kết nối thì người khác có thể bấm "Bỏ qua lượt" để ván không bị treo.
+- Nút 📖 Luật chơi trong game hiển thị đầy đủ luật của ván đang chơi.
+
+### Tuỳ chọn cho chủ phòng (chỉnh trong phòng chờ)
+
+| Tuỳ chọn | Mặc định | Ghi chú |
+|---|---|---|
+| Tiền khởi nghiệp | 1.500 củ | 1.000 / 2.000 / 2.500 |
+| Đấu giá khi không ai mua | Tắt | Bật lên là luật chuẩn: đất không ai mua được đem ra đấu giá |
+| Gom đủ 4 nhà ga thì thắng | Bật | Luật nhà: sở hữu cả 4 ga (kể cả ga đang cắm sổ) là thắng ngay |
+| Hũ tiền Trà đá | Tắt | Luật nhà phổ biến nhất: thuế, phạt dồn vào hũ, dừng ở Trà đá vỉa hè thì ẵm |
+| Dừng đúng Xuất phát nhận gấp đôi | Tắt | Luật nhà: 400 củ |
+| Giới hạn thời gian ván | Không | 30–90 phút, hết giờ người giàu nhất thắng (tiền + đất + nhà) |
+| Thời gian mỗi lượt | Không | 60 giây – 3 phút, hết giờ máy tự chơi hộ |
+
+### Khác với luật chuẩn
+
+- Khi phá sản với ngân hàng, đất trả về ngân hàng để người khác mua hoặc đấu giá khi dừng vào (luật chuẩn đấu giá ngay).
+- Thiếu nhà mà nhiều người cùng muốn xây thì ai bấm trước được trước (luật chuẩn đấu giá nhà).
+
+## Cấu trúc
+
+| File | Nội dung |
+|---|---|
+| `server.js` | Server Express + Socket.IO, quản lý phòng và kết nối |
+| `game.js` | Toàn bộ luật chơi (server quyết định mọi thứ, chống gian lận) |
+| `bot.js` | Bot tự chơi (chế độ chơi với máy) |
+| `public/game-data.js` | Bàn cờ, thẻ Vận may và Cơ hội. Muốn đổi tên phố hay câu đùa thì sửa ở đây |
+| `public/client.js` | Giao diện trong trình duyệt |
+| `public/img/` → `public/assets/` | Hình gốc tạo bằng Gemini (`PROMPT_HINH.md`) → hình đã tách nền, nén WebP. Đổi hình thì chép đè vào `public/img/` rồi chạy `python tools/xu_ly_hinh.py` |
+| `public/board3d.js` | Bàn cờ 3D (three.js): ô nổi, nhà, hình nộm người chơi (màu riêng, tên trên đầu), mô hình 4 góc, xúc xắc lăn. Nút 🗺️/🧊 trên bảng bên phải để đổi 2D ↔ 3D |
+| `public/style.css` | Giao diện |
+| `demo.js`, `public/demo-test.html` | Phòng demo dựng sẵn tình huống để thử tính năng |
+| `test/smoke.js` | Bot tự chơi để kiểm tra luật |
+
+Phòng chơi lưu trong bộ nhớ server, khởi động lại server thì mất các ván đang chơi.

@@ -1,0 +1,1136 @@
+// Luật chơi cờ tỷ phú, theo luật chuẩn quốc tế + các luật nhà phổ biến (tuỳ chọn).
+// Không phụ thuộc mạng để dễ kiểm thử. Mọi hàm nhận `now` để test được thời gian.
+const crypto = require('crypto');
+const GD = require('./public/game-data');
+const { BOARD, GROUPS, CHANCE, CHEST, PLAYER_COLORS, RULE_OPTIONS, CURRENCY: C } = GD;
+
+const MAX_PLAYERS = 6;
+const MIN_PLAYERS = 2;
+const AUCTION_START_MS = 20000; // đấu giá kéo dài tối đa 20s nếu không ai trả giá
+const AUCTION_EXTEND_MS = 10000; // mỗi lần trả giá thì còn ít nhất 10s cho người khác
+const MORTGAGE_INTEREST = 0.1;
+
+class GameError extends Error {}
+const fail = (msg) => { throw new GameError(msg); };
+
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+const deckOrder = (cards) => shuffle(cards.map((_, i) => i));
+
+function randomId(len) {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s = '';
+  for (let i = 0; i < len; i++) s += chars[crypto.randomInt(chars.length)];
+  return s;
+}
+
+function defaultSettings() {
+  const s = {};
+  for (const [k, opt] of Object.entries(RULE_OPTIONS)) s[k] = opt.values[0];
+  return s;
+}
+
+function newRoom(id) {
+  const room = {
+    id,
+    hostId: null,
+    players: [],
+    settings: defaultSettings(),
+    phase: 'lobby', // lobby | roll | buy | auction | end | over
+    turn: 0,
+    log: [],
+    chat: [],
+    lastActive: Date.now(),
+  };
+  resetBoard(room);
+  return room;
+}
+
+function resetBoard(room) {
+  room.props = {};
+  BOARD.forEach((sq, i) => {
+    if (sq.price) room.props[i] = { owner: null, houses: 0, mortgaged: false };
+  });
+  room.decks = { chance: deckOrder(CHANCE), chest: deckOrder(CHEST) };
+  room.bank = { houses: GD.BANK_HOUSES, hotels: GD.BANK_HOTELS };
+  room.pot = 0;
+  room.trades = [];
+  room.dice = null;
+  room.canRollAgain = false;
+  room.pendingBuy = null;
+  room.pendingDisaster = null;
+  room.moneySnap = null; // mốc tiền để tính khoản thay đổi cho từng dòng nhật ký
+  room.auction = null;
+  room.lastCard = null;
+  room.winnerId = null;
+  room.ranking = null;
+  room.turn = 0;
+  room.moveSeq = 0;
+  room.moveTrail = null;
+  room.turnKey = null;
+  room.turnDeadline = null;
+  room.gameEndsAt = null;
+}
+
+function resetPlayer(p, startMoney = GD.START_MONEY) {
+  Object.assign(p, {
+    pos: 0, money: startMoney, inJail: false, jailTurns: 0, jailCards: [],
+    bankrupt: false, doublesCount: 0, debtTo: null,
+  });
+}
+
+// turn: id người đang tới lượt lúc ghi dòng này (để nhật ký chia đúng theo lượt, kể cả việc làm trước khi đổ
+// xúc xắc như nộp phạt ra tù, xây nhà). Ngoài ván (phòng chờ, hết ván) thì không có.
+function addLog(room, text, turn = inGame(room) && current(room) ? current(room).id : null) {
+  const line = { t: Date.now(), text, turn };
+  const money = takeMoneyDeltas(room);
+  if (money) line.money = money;
+  room.log.push(line);
+  if (room.log.length > 300) room.log.shift();
+}
+
+// Tiền của từng người thay đổi bao nhiêu kể từ lần ghi nhật ký trước. Mỗi dòng nhật ký mang theo khoản tiền của
+// đúng việc đó (vd qua Xuất phát +200 là 1 dòng, trả tiền thuê −80 là dòng khác), để trình duyệt thông báo từng
+// khoản riêng thay vì cộng dồn.
+function takeMoneyDeltas(room) {
+  const snap = room.moneySnap;
+  room.moneySnap = Object.fromEntries(room.players.map((p) => [p.id, p.money]));
+  if (!snap) return null;
+  const out = room.players
+    .filter((p) => snap[p.id] !== undefined && p.money !== snap[p.id])
+    .map((p) => ({ id: p.id, delta: p.money - snap[p.id] }));
+  return out.length ? out : null;
+}
+
+// Tiền đổi sau dòng nhật ký cuối (vd thẻ bài ghi trước rồi mới trừ tiền) thì gắn vào dòng cuối đó
+function flushMoney(room) {
+  const money = takeMoneyDeltas(room);
+  const last = room.log[room.log.length - 1];
+  if (!money || !last) return;
+  const merged = new Map((last.money || []).map((m) => [m.id, m.delta]));
+  for (const m of money) merged.set(m.id, (merged.get(m.id) || 0) + m.delta);
+  const list = [...merged].filter(([, d]) => d).map(([id, delta]) => ({ id, delta }));
+  if (list.length) last.money = list;
+  else delete last.money;
+}
+
+const getPlayer = (room, id) => room.players.find((p) => p.id === id);
+const current = (room) => room.players[room.turn];
+const alive = (room) => room.players.filter((p) => !p.bankrupt);
+const sqName = (i) => BOARD[i].name;
+const money = (n) => `${n} ${C}`;
+const inGame = (room) => !['lobby', 'over'].includes(room.phase);
+
+// ---------- Phòng chờ ----------
+
+const BOT_NAMES = ['Bot Tèo', 'Bot Tý', 'Bot Sửu', 'Bot Dần', 'Bot Mão', 'Bot Thìn'];
+const { NAME_MAX } = GD; // tên dài nhất cỡ "Minh Phương" (treo trên đầu hình nộm nên không cho dài hơn)
+
+// Người chơi chọn màu (không trùng nhau) và hình dáng nhân vật (được trùng, xem PLAYER_SHAPES).
+const SHAPE_IDS = GD.PLAYER_SHAPES.map((s) => s.id);
+function addPlayer(room, { name, color, shape, isBot = false }) {
+  if (room.phase !== 'lobby') fail('Ván đã bắt đầu rồi, đợi ván sau nhé!');
+  if (room.players.length >= MAX_PLAYERS) fail('Phòng đã đủ 6 người.');
+  name = String(name || '').normalize('NFC').trim().replace(/\s+/g, ' ');
+  if (!name) fail('Nhập tên đã bạn ơi.');
+  if (name.length > NAME_MAX) fail(`Tên dài quá, tối đa ${NAME_MAX} ký tự.`);
+  if (room.players.some((p) => p.name.toLowerCase() === name.toLowerCase())) fail('Tên này có người dùng rồi.');
+  const usedColors = room.players.map((p) => p.color);
+  if (!PLAYER_COLORS.includes(color)) color = PLAYER_COLORS.find((c) => !usedColors.includes(c));
+  if (usedColors.includes(color)) fail('Màu này có người chọn rồi.');
+  if (!SHAPE_IDS.includes(shape)) shape = isBot ? SHAPE_IDS[crypto.randomInt(SHAPE_IDS.length)] : SHAPE_IDS[0];
+  const p = {
+    id: randomId(8),
+    token: crypto.randomBytes(16).toString('hex'),
+    name,
+    color,
+    shape,
+    connected: true,
+    isBot: !!isBot,
+  };
+  resetPlayer(p, room.settings.startMoney);
+  room.players.push(p);
+  if (!room.hostId) room.hostId = p.id;
+  addLog(room, `👋 ${p.name} vào phòng.`);
+  return p;
+}
+
+function removePlayer(room, id) {
+  const p = getPlayer(room, id);
+  if (!p || room.phase !== 'lobby') return;
+  room.players = room.players.filter((x) => x.id !== id);
+  addLog(room, `🚪 ${p.name} rời phòng.`);
+  if (room.hostId === id) {
+    // Chủ phòng chỉ là người thật. Không còn ai thật thì dọn luôn bot.
+    const human = room.players.find((x) => !x.isBot);
+    if (!human) room.players = [];
+    room.hostId = human ? human.id : null;
+  }
+}
+
+function addBot(room) {
+  if (room.phase !== 'lobby') fail('Chỉ thêm bot được ở phòng chờ.');
+  const name = BOT_NAMES.find((n) => !room.players.some((p) => p.name.toLowerCase() === n.toLowerCase()));
+  if (!name) fail('Hết tên bot rồi.');
+  return addPlayer(room, { name, isBot: true });
+}
+
+function updateSettings(room, input) {
+  if (!input || typeof input !== 'object') fail('Tuỳ chọn không hợp lệ.');
+  for (const [k, v] of Object.entries(input)) {
+    const opt = RULE_OPTIONS[k];
+    if (!opt) continue;
+    const val = opt.values.find((x) => String(x) === String(v));
+    if (val === undefined) fail(`Giá trị không hợp lệ cho "${opt.label}".`);
+    room.settings[k] = val;
+  }
+}
+
+// ---------- Tiền & di chuyển ----------
+
+// toPot: tiền thuế/phạt, nếu bật luật "Hũ tiền Trà đá" thì dồn vào hũ thay vì ngân hàng.
+function pay(room, from, to, amount, { toPot = false } = {}) {
+  if (amount <= 0) return;
+  if (from) {
+    from.money -= amount;
+    if (from.money < 0) from.debtTo = to ? to.id : null;
+  }
+  if (to) to.money += amount;
+  else if (toPot && room.settings.jackpot) room.pot += amount;
+}
+
+function collectSalary(room, p, landedOnGo) {
+  const amount = landedOnGo && room.settings.doubleGo ? GD.GO_SALARY * 2 : GD.GO_SALARY;
+  p.money += amount;
+  addLog(room, landedOnGo && room.settings.doubleGo
+    ? `🤑 ${p.name} dừng đúng Xuất phát, lĩnh lương gấp đôi ${money(amount)}! Sếp hôm nay vui.`
+    : `💸 ${p.name} qua Xuất phát, nhận ${money(amount)} lương. Hết tháng nhanh thế!`);
+}
+
+// Ghi lại từng chặng đi trong lượt (đi xúc xắc, thẻ bài dời tiếp, bị đưa đi tù)
+// để trình duyệt diễn lại đúng đường đi thay vì nhảy thẳng tới ô cuối.
+function addTrail(room, p, to, mode) {
+  if (room.moveTrail && room.moveTrail.id === p.id) room.moveTrail.stops.push({ to, mode });
+}
+
+function moveForward(room, p, steps) {
+  const next = p.pos + steps;
+  if (next >= 40) collectSalary(room, p, next % 40 === 0);
+  p.pos = next % 40;
+  addTrail(room, p, p.pos, 'walk');
+}
+
+function moveTo(room, p, dest) {
+  if (dest <= p.pos) collectSalary(room, p, dest === 0); // vòng qua Xuất phát
+  p.pos = dest;
+  addTrail(room, p, dest, 'walk');
+}
+
+function sendToJail(room, p, reason) {
+  addTrail(room, p, GD.JAIL_POS, 'jail');
+  p.pos = GD.JAIL_POS;
+  p.inJail = true;
+  p.jailTurns = 0;
+  p.doublesCount = 0;
+  if (current(room) === p) room.canRollAgain = false;
+  addLog(room, `👮 ${p.name} ${reason} Bị đưa đi tù.`);
+}
+
+function groupIndexes(group) {
+  return BOARD.map((sq, i) => (sq.group === group ? i : -1)).filter((i) => i >= 0);
+}
+
+function ownsGroup(room, ownerId, group) {
+  return groupIndexes(group).every((i) => room.props[i].owner === ownerId);
+}
+
+function countOwned(room, ownerId, type) {
+  return BOARD.filter((sq, i) => sq.type === type && room.props[i].owner === ownerId).length;
+}
+
+function calcRent(room, idx, diceTotal) {
+  const sq = BOARD[idx];
+  const st = room.props[idx];
+  if (sq.type === 'prop') {
+    if (st.houses > 0) return sq.rent[st.houses];
+    return ownsGroup(room, st.owner, sq.group) ? sq.rent[0] * 2 : sq.rent[0];
+  }
+  if (sq.type === 'rail') return 25 * 2 ** (countOwned(room, st.owner, 'rail') - 1);
+  if (sq.type === 'util') return diceTotal * (countOwned(room, st.owner, 'util') === 2 ? 10 : 4);
+  return 0;
+}
+
+const RENT_QUIPS = [
+  'Chủ nhà dặn: "Điện nước tính riêng nhé em!"',
+  'Chủ nhà nhắn thêm: "Tháng sau tăng giá nha."',
+  'Chủ nhà đếm tiền mà mắt sáng như đèn pha.',
+  'Người trả tiền rưng rưng như vừa mất sổ đỏ.',
+  'Chủ nhà nhắc: "Không được nuôi chó mèo đâu đấy."',
+  'Hai bên bắt tay, nhưng chỉ một bên cười.',
+];
+
+// fixedRent: dùng cho thẻ bài có cách tính riêng (ga x2, điện nước x10)
+function chargeRent(room, p, idx, diceTotal, fixedRent) {
+  const st = room.props[idx];
+  const owner = getPlayer(room, st.owner);
+  if (!owner || owner === p || owner.bankrupt) return;
+  if (st.mortgaged) {
+    addLog(room, `😌 ${sqName(idx)} đang cắm sổ đỏ nên ${p.name} ở chùa miễn phí.`);
+    return;
+  }
+  const rent = fixedRent !== undefined ? fixedRent : calcRent(room, idx, diceTotal);
+  pay(room, p, owner, rent);
+  addLog(room, `🏠 ${p.name} trả ${owner.name} ${money(rent)} ở ${sqName(idx)}. ${pick(RENT_QUIPS)}`);
+}
+
+function landOn(room, p, diceTotal) {
+  const idx = p.pos;
+  const sq = BOARD[idx];
+  if (current(room) === p) {
+    // Ô vừa dừng chân trong lượt này (chỉ được xây nhà ở đây) và số nhà lúc vừa đứng vào:
+    // -1 = lúc đứng vào chưa phải đất của mình (lần đầu đứng vào chỉ được mua, chưa được xây)
+    room.landedIdx = idx;
+    const own = room.props[idx];
+    room.landedHouses = own && own.owner === p.id ? own.houses : -1;
+  }
+  switch (sq.type) {
+    case 'prop':
+    case 'rail':
+    case 'util': {
+      const st = room.props[idx];
+      if (!st.owner) room.pendingBuy = idx;
+      else if (st.owner !== p.id) chargeRent(room, p, idx, diceTotal);
+      else addLog(room, `😎 ${p.name} về thăm ${sq.name} của mình, ngắm nghía tài sản.`);
+      break;
+    }
+    case 'tax':
+      pay(room, p, null, sq.amount, { toPot: true });
+      addLog(room, `${sq.icon} ${p.name} dính ${sq.name}: nộp ${money(sq.amount)}.`);
+      break;
+    case 'chance':
+    case 'chest':
+      drawCard(room, p, sq.type, diceTotal);
+      break;
+    case 'gotojail':
+      sendToJail(room, p, 'đi ngược chiều bị tuýt còi!');
+      break;
+    case 'free':
+      if (room.settings.jackpot && room.pot > 0) {
+        const pot = room.pot;
+        room.pot = 0;
+        p.money += pot;
+        addLog(room, `🍵💰 ${p.name} ngồi trà đá trúng HŨ TIỀN ${money(pot)}! Cả phố ghen tị.`);
+      } else {
+        addLog(room, `🍵 ${p.name} ngồi trà đá vỉa hè, chém gió về giá đất.`);
+      }
+      break;
+    default:
+      break;
+  }
+}
+
+function nearest(pos, type) {
+  let dest = pos;
+  do dest = (dest + 1) % 40; while (BOARD[dest].type !== type);
+  return dest;
+}
+
+function drawCard(room, p, deck, diceTotal) {
+  const cards = deck === 'chance' ? CHANCE : CHEST;
+  const order = room.decks[deck];
+  const cardIdx = order.shift();
+  const card = cards[cardIdx];
+  if (card.a.t !== 'jailCard') order.push(cardIdx); // thẻ ra tù giữ lại cho tới khi dùng
+  room.lastCard = { deck, text: card.text, playerId: p.id, at: Date.now() };
+  addLog(room, `${deck === 'chance' ? '🍀 Vận may' : '🏮 Cơ hội'} → ${p.name}: ${card.text}`);
+
+  const a = card.a;
+  switch (a.t) {
+    case 'money':
+      if (a.n >= 0) p.money += a.n;
+      else pay(room, p, null, -a.n, { toPot: true });
+      break;
+    case 'move':
+      moveTo(room, p, a.to);
+      landOn(room, p, diceTotal);
+      break;
+    case 'back':
+      p.pos = (p.pos - a.n + 40) % 40;
+      addTrail(room, p, p.pos, 'back');
+      landOn(room, p, diceTotal);
+      break;
+    case 'jail':
+      sendToJail(room, p, 'bị tóm!');
+      break;
+    case 'jailCard':
+      p.jailCards.push({ deck, cardIdx });
+      break;
+    case 'nearestRail': {
+      const dest = nearest(p.pos, 'rail');
+      moveTo(room, p, dest);
+      const st = room.props[dest];
+      if (!st.owner) room.pendingBuy = dest;
+      else if (st.owner !== p.id) chargeRent(room, p, dest, diceTotal, calcRent(room, dest, diceTotal) * 2);
+      break;
+    }
+    case 'nearestUtil': {
+      const dest = nearest(p.pos, 'util');
+      moveTo(room, p, dest);
+      const st = room.props[dest];
+      if (!st.owner) room.pendingBuy = dest;
+      else if (st.owner !== p.id && !st.mortgaged) {
+        const [d1, d2] = rollDice();
+        addLog(room, `🎲 ${p.name} đổ lại được ${d1} + ${d2}, nhân 10.`);
+        chargeRent(room, p, dest, d1 + d2, (d1 + d2) * 10);
+      } else if (st.owner !== p.id) chargeRent(room, p, dest, diceTotal);
+      break;
+    }
+    case 'repairs': {
+      let total = 0;
+      for (const [i, st] of Object.entries(room.props)) {
+        if (st.owner !== p.id || BOARD[i].type !== 'prop') continue;
+        total += st.houses === 5 ? a.hotel : st.houses * a.house;
+      }
+      pay(room, p, null, total, { toPot: true });
+      addLog(room, total
+        ? `🔧 ${p.name} tốn ${money(total)} sửa nhà.`
+        : `😅 ${p.name} chưa có cái nhà nào để sửa, thoát nạn!`);
+      break;
+    }
+    case 'payEach':
+      for (const o of alive(room)) if (o !== p) pay(room, p, o, a.n);
+      break;
+    case 'collectEach':
+      for (const o of alive(room)) if (o !== p) pay(room, o, p, a.n);
+      break;
+    case 'disaster':
+      // Chờ người bốc chọn ô để phá (nhớ bộ thẻ: Vận may = thiên tai, Cơ hội = có người chống lưng)
+      if (disasterTargets(room, p).length) room.pendingDisaster = deck;
+      else addLog(room, `🌤️ Không có đất nào của người khác để phá, thẻ của ${p.name} bỏ phí.`);
+      break;
+    default:
+      break;
+  }
+}
+
+// ---------- Thẻ Thiên tai ----------
+// Ô có thể phá: đất (không tính ga, điện nước) của người chơi khác còn đang chơi, chưa lên khách sạn
+function disasterTargets(room, p) {
+  return Object.keys(room.props).map(Number).filter((i) => {
+    const st = room.props[i];
+    if (BOARD[i].type !== 'prop' || !st.owner || st.owner === p.id || st.houses >= 5) return false;
+    const o = getPlayer(room, st.owner);
+    return o && !o.bankrupt;
+  });
+}
+
+// Phá 1 bậc: còn 2–4 nhà thì bớt 1 nhà; đất trống hoặc 1 nhà thì xoá công trình và người kia mất luôn đất
+function applyDisaster(room, p, idx) {
+  idx = Number(idx);
+  if (!disasterTargets(room, p).includes(idx)) fail('Không phá được ô này (chỉ phá đất của người khác, không phá khách sạn).');
+  const st = room.props[idx];
+  const sq = BOARD[idx];
+  const owner = getPlayer(room, st.owner);
+  const how = room.pendingDisaster === 'chest' ? '🕴️ Có người chống lưng!' : '🌪️ Thiên tai!';
+  if (st.houses >= 2) {
+    st.houses -= 1;
+    room.bank.houses += 1;
+    addLog(room, `${how} ${p.name} phá 1 nhà của ${owner.name} ở ${sq.name}, còn ${st.houses} nhà.`);
+  } else {
+    if (st.houses === 1) room.bank.houses += 1;
+    Object.assign(st, { owner: null, houses: 0, mortgaged: false });
+    addLog(room, `${how} ${p.name} san phẳng ${sq.name}, ${owner.name} mất luôn mảnh đất.`);
+  }
+  room.pendingDisaster = null;
+}
+
+// Máy chọn hộ (bot, hết giờ): ưu tiên làm người kia mất đất (nhất là đất đang đủ khu), rồi tới ô nhiều nhà
+function bestDisasterTarget(room, p) {
+  const score = (i) => {
+    const st = room.props[i];
+    const sq = BOARD[i];
+    if (st.houses >= 2) return GROUPS[sq.group].houseCost + st.houses * 10;
+    const full = ownsGroup(room, st.owner, sq.group) ? 400 : 0;
+    return (st.mortgaged ? sq.price / 2 : sq.price) + st.houses * GROUPS[sq.group].houseCost + full;
+  };
+  return disasterTargets(room, p).sort((a, b) => score(b) - score(a))[0];
+}
+
+// Sau khi đi xong (và mua/đấu giá xong): còn được đổ tiếp không?
+function afterMove(room, p) {
+  if (room.pendingBuy !== null) room.phase = 'buy';
+  else if (room.pendingDisaster) room.phase = 'disaster';
+  else room.phase = room.canRollAgain && !p.inJail ? 'roll' : 'end';
+}
+
+function rollDice() {
+  return [crypto.randomInt(1, 7), crypto.randomInt(1, 7)];
+}
+
+// ---------- Đấu giá (luật chuẩn) ----------
+
+function startAuction(room, idx, now) {
+  room.pendingBuy = null;
+  room.phase = 'auction';
+  room.auction = { idx, highBid: 0, highBidder: null, passed: [], endsAt: now + AUCTION_START_MS };
+  addLog(room, `🔨 ĐẤU GIÁ ${sqName(idx)} (giá gốc ${money(BOARD[idx].price)})! Ai trả cao nhất thì về tay người đó.`);
+}
+
+function auctionDone(room, now) {
+  const a = room.auction;
+  if (!a) return false;
+  if (now >= a.endsAt) return true;
+  const stillIn = alive(room).filter((p) => p.connected && !a.passed.includes(p.id) && p.id !== a.highBidder);
+  return stillIn.length === 0;
+}
+
+function finishAuction(room) {
+  const a = room.auction;
+  const winner = a.highBidder && getPlayer(room, a.highBidder);
+  if (winner && !winner.bankrupt && winner.money >= a.highBid) {
+    winner.money -= a.highBid;
+    room.props[a.idx].owner = winner.id;
+    addLog(room, `🔨 Chốt! ${winner.name} thắng đấu giá ${sqName(a.idx)} với ${money(a.highBid)}. ${a.highBid < BOARD[a.idx].price ? 'Mua rẻ như cho!' : 'Đắt nhưng đáng.'}`);
+  } else {
+    addLog(room, `🔨 Không ai trả giá, ${sqName(a.idx)} vẫn để trống.`);
+  }
+  room.auction = null;
+  afterMove(room, current(room));
+  checkRailWin(room);
+}
+
+function bid(room, p, amount, now) {
+  const a = room.auction;
+  if (room.phase !== 'auction' || !a) fail('Không có phiên đấu giá nào.');
+  if (a.passed.includes(p.id)) fail('Bạn đã bỏ cuộc đấu giá này.');
+  amount = Math.floor(Number(amount));
+  if (!Number.isFinite(amount) || amount <= a.highBid) fail(`Phải trả cao hơn ${money(a.highBid)}.`);
+  if (amount > p.money) fail('Không đủ tiền trả giá đó.');
+  a.highBid = amount;
+  a.highBidder = p.id;
+  a.endsAt = Math.max(a.endsAt, now + AUCTION_EXTEND_MS);
+  addLog(room, `🙋 ${p.name} trả ${money(amount)} cho ${sqName(a.idx)}.`);
+}
+
+function passAuction(room, p) {
+  const a = room.auction;
+  if (room.phase !== 'auction' || !a) fail('Không có phiên đấu giá nào.');
+  if (a.highBidder === p.id) fail('Bạn đang trả giá cao nhất, cứ đợi thôi.');
+  if (!a.passed.includes(p.id)) a.passed.push(p.id);
+}
+
+// ---------- Kết thúc lượt / phá sản / tổng tài sản ----------
+
+function nextTurn(room) {
+  const p = current(room);
+  if (p) p.doublesCount = 0;
+  room.canRollAgain = false;
+  room.pendingBuy = null;
+  room.landedIdx = null;
+  room.landedHouses = -1;
+  room.pendingDisaster = null;
+  if (alive(room).length === 0) return;
+  let i = room.turn;
+  do i = (i + 1) % room.players.length; while (room.players[i].bankrupt);
+  room.turn = i;
+  room.phase = 'roll';
+}
+
+function buildingValue(sq, st) {
+  return sq.type === 'prop' ? st.houses * GROUPS[sq.group].houseCost : 0;
+}
+
+function netWorth(room, p) {
+  let worth = p.money;
+  for (const [i, st] of Object.entries(room.props)) {
+    if (st.owner !== p.id) continue;
+    const sq = BOARD[i];
+    worth += st.mortgaged ? sq.price / 2 : sq.price;
+    worth += buildingValue(sq, st);
+  }
+  return worth;
+}
+
+function finishGame(room, winner, reason) {
+  room.phase = 'over';
+  room.winnerId = winner.id;
+  room.pendingBuy = null;
+  room.auction = null;
+  room.turnDeadline = null;
+  room.ranking = room.players
+    .map((p) => ({ id: p.id, worth: p.bankrupt ? 0 : netWorth(room, p) }))
+    .sort((a, b) => b.worth - a.worth);
+  addLog(room, `🏆 ${winner.name} trở thành TỶ PHÚ HÀ NỘI${reason}! Cả phố cổ mở tiệc ăn mừng.`);
+}
+
+function checkWinner(room) {
+  const left = alive(room);
+  if (left.length === 1) {
+    finishGame(room, left[0], '');
+    return true;
+  }
+  return false;
+}
+
+// Luật nhà "Gom đủ 4 nhà ga thì thắng": ai sở hữu cả 4 ga (kể cả ga đang cắm sổ) là thắng ngay.
+// Gọi sau mọi lúc có người nhận thêm ga: mua, thắng đấu giá, trao đổi, nhận tài sản người phá sản.
+const RAIL_COUNT = BOARD.filter((sq) => sq.type === 'rail').length;
+function checkRailWin(room) {
+  if (!room.settings.railWin || room.phase === 'over') return false;
+  const p = alive(room).find((x) => countOwned(room, x.id, 'rail') === RAIL_COUNT);
+  if (!p) return false;
+  const names = BOARD.filter((sq) => sq.type === 'rail').map((sq) => sq.name).join(', ');
+  addLog(room, `🚆 ${p.name} gom đủ ${RAIL_COUNT} nhà ga: ${names}!`);
+  finishGame(room, p, ` nhờ gom đủ ${RAIL_COUNT} nhà ga`);
+  return true;
+}
+
+function returnBuildings(room, st) {
+  if (st.houses === 5) room.bank.hotels += 1;
+  else room.bank.houses += st.houses;
+  st.houses = 0;
+}
+
+function declareBankrupt(room, p) {
+  const creditor = p.debtTo ? getPlayer(room, p.debtTo) : null;
+  const heir = creditor && !creditor.bankrupt && creditor !== p ? creditor : null;
+  let buildingCash = 0;
+  let mortgageFee = 0;
+  for (const [i, st] of Object.entries(room.props)) {
+    if (st.owner !== p.id) continue;
+    buildingCash += buildingValue(BOARD[i], st) / 2; // nhà bán lại cho ngân hàng nửa giá
+    returnBuildings(room, st);
+    if (heir) {
+      st.owner = heir.id;
+      if (st.mortgaged) mortgageFee += Math.ceil((BOARD[i].price / 2) * MORTGAGE_INTEREST);
+    } else {
+      Object.assign(st, { owner: null, mortgaged: false }); // về ngân hàng, ai dừng vào thì mua/đấu giá
+    }
+  }
+  if (heir) {
+    // Chủ nợ đã nhận đủ tiền lúc trả; trừ lại phần người phá sản không có để trả
+    heir.money += Math.min(0, p.money) + buildingCash - mortgageFee;
+    if (mortgageFee) addLog(room, `🏦 ${heir.name} nhận đất đang cắm sổ, nộp ngân hàng ${money(mortgageFee)} tiền lãi 10%.`);
+  }
+  for (const jc of p.jailCards) {
+    if (heir) heir.jailCards.push(jc);
+    else room.decks[jc.deck].push(jc.cardIdx);
+  }
+  p.jailCards = [];
+  p.money = 0;
+  p.bankrupt = true;
+  p.inJail = false;
+  room.trades = room.trades.filter((t) => t.from !== p.id && t.to !== p.id);
+  if (room.auction) {
+    if (room.auction.highBidder === p.id) Object.assign(room.auction, { highBidder: null, highBid: 0 });
+    if (!room.auction.passed.includes(p.id)) room.auction.passed.push(p.id);
+  }
+  addLog(room, `💀 ${p.name} phá sản! Tài sản về tay ${heir ? heir.name : 'ngân hàng'}. Thôi về quê nuôi cá trồng rau.`);
+  if (checkRailWin(room) || checkWinner(room)) return;
+  if (current(room) === p) {
+    room.auction = null;
+    nextTurn(room);
+  }
+}
+
+// ---------- Nhà & cắm sổ ----------
+
+function ownedProp(room, p, idx) {
+  idx = Number(idx);
+  const st = room.props[idx];
+  if (!st) fail('Ô này không phải đất.');
+  if (st.owner !== p.id) fail('Đất này không phải của bạn.');
+  return { idx, st, sq: BOARD[idx] };
+}
+
+// Luật xây nhà:
+// - Chỉ xây ở ô đất mình đang đứng, là ô vừa dừng chân trong lượt này.
+// - Lần đầu đứng vào ô trống thì chỉ được mua; các lần sau đứng vào (đất đã là của mình) mới được xây.
+// - Mỗi lần đứng vào xây thoải mái tới 4 nhà; khách sạn thì phải đợi lần đứng vào sau (lúc đứng vào đã đủ 4 nhà).
+function canBuildHere(room, p, idx) {
+  return p.pos === Number(idx) && room.landedIdx === Number(idx) && room.landedHouses >= 0;
+}
+
+function build(room, p, idx) {
+  const { st, sq } = ownedProp(room, p, idx);
+  if (current(room) !== p || !['roll', 'end'].includes(room.phase)) fail('Chỉ xây được trong lượt của mình.');
+  if (sq.type !== 'prop') fail('Ga tàu với điện nước thì không xây nhà được.');
+  if (!canBuildHere(room, p, idx)) {
+    fail(room.landedIdx === Number(idx) && p.pos === Number(idx)
+      ? 'Lần đầu đứng vào chỉ được mua đất. Lần sau đứng vào ô này mới được xây.'
+      : 'Phải đứng trên ô đất này (vừa đi tới trong lượt) mới được xây.');
+  }
+  if (st.houses === 4 && room.landedHouses < 4) fail('Khách sạn phải đợi lần sau đứng vào ô này (khi đã đủ 4 nhà).');
+  if (!ownsGroup(room, p.id, sq.group)) fail(`Phải gom đủ cả khu ${GROUPS[sq.group].name} mới được xây.`);
+  const group = groupIndexes(sq.group).map((i) => room.props[i]);
+  if (group.some((g) => g.mortgaged)) fail('Có đất trong khu đang cắm sổ, chuộc về trước đã.');
+  if (st.houses >= 5) fail('Lên khách sạn rồi, xây nữa là thành chung cư mini đấy!');
+  const cost = GROUPS[sq.group].houseCost;
+  if (p.money < cost) fail('Không đủ tiền xây.');
+  if (st.houses === 4) {
+    if (room.bank.hotels < 1) fail('Ngân hàng hết khách sạn rồi! Đợi người khác bán lại.');
+    room.bank.hotels -= 1;
+    room.bank.houses += 4;
+  } else {
+    if (room.bank.houses < 1) fail('Ngân hàng hết nhà rồi! Đợi người khác bán lại.');
+    room.bank.houses -= 1;
+  }
+  p.money -= cost;
+  st.houses += 1;
+  addLog(room, st.houses === 5
+    ? `🏨 ${p.name} lên khách sạn ở ${sq.name}! Homestay view phố, khách Tây xếp hàng.`
+    : `🏗️ ${p.name} xây nhà thứ ${st.houses} ở ${sq.name}. Hàng xóm kêu ồn.`);
+}
+
+function sellHouse(room, p, idx) {
+  const { st, sq } = ownedProp(room, p, idx);
+  if (st.houses <= 0) fail('Ô này chưa có nhà để bán.');
+  const group = groupIndexes(sq.group).map((i) => room.props[i]);
+  if (st.houses < Math.max(...group.map((g) => g.houses))) fail('Phải bán đều các ô trong khu.');
+  const half = GROUPS[sq.group].houseCost / 2;
+  if (st.houses === 5 && room.bank.houses < 4) {
+    // Ngân hàng không đủ 4 nhà để đổi khách sạn → phải bán sạch (luật thiếu nhà)
+    room.bank.hotels += 1;
+    st.houses = 0;
+    p.money += half * 5;
+    addLog(room, `🔨 Ngân hàng hết nhà để đổi, ${p.name} phải bán sạch khách sạn ở ${sq.name}, thu về ${money(half * 5)}.`);
+    return;
+  }
+  if (st.houses === 5) {
+    room.bank.hotels += 1;
+    room.bank.houses -= 4;
+  } else {
+    room.bank.houses += 1;
+  }
+  st.houses -= 1;
+  p.money += half;
+  addLog(room, `🔨 ${p.name} bán bớt nhà ở ${sq.name}, thu về ${money(half)}.`);
+}
+
+function mortgage(room, p, idx) {
+  const { st, sq } = ownedProp(room, p, idx);
+  if (st.mortgaged) fail('Đã cắm sổ rồi.');
+  if (sq.group && groupIndexes(sq.group).some((i) => room.props[i].houses > 0)) fail('Bán hết nhà trong khu trước rồi mới cắm sổ được.');
+  st.mortgaged = true;
+  p.money += sq.price / 2;
+  addLog(room, `🏦 ${p.name} cắm sổ đỏ ${sq.name}, vay được ${money(sq.price / 2)}.`);
+}
+
+const unmortgageCost = (sq) => Math.ceil((sq.price / 2) * (1 + MORTGAGE_INTEREST));
+
+function unmortgage(room, p, idx) {
+  const { st, sq } = ownedProp(room, p, idx);
+  if (!st.mortgaged) fail('Đất này có cắm sổ đâu.');
+  const cost = unmortgageCost(sq);
+  if (p.money < cost) fail(`Cần ${money(cost)} để chuộc sổ.`);
+  p.money -= cost;
+  st.mortgaged = false;
+  addLog(room, `📜 ${p.name} chuộc sổ đỏ ${sq.name} về, mất ${money(cost)} cả gốc lẫn lãi.`);
+}
+
+// ---------- Trao đổi ----------
+
+function cleanTradeSide(side) {
+  const m = Math.floor(Number(side && side.money) || 0);
+  const props = Array.isArray(side && side.props) ? [...new Set(side.props.map(Number))] : [];
+  if (m < 0) fail('Số tiền không hợp lệ.');
+  return { money: m, props };
+}
+
+// Nhận đất đang cắm sổ phải nộp ngay 10% lãi (luật chuẩn)
+function mortgageFees(room, props) {
+  return props.reduce((s, i) => s + (room.props[i].mortgaged ? Math.ceil((BOARD[i].price / 2) * MORTGAGE_INTEREST) : 0), 0);
+}
+
+function validateTrade(room, t) {
+  const from = getPlayer(room, t.from);
+  const to = getPlayer(room, t.to);
+  if (!from || !to || from.bankrupt || to.bankrupt) fail('Người chơi không còn trong ván.');
+  if (from === to) fail('Tự đổi với mình à?');
+  const check = (owner, side) => {
+    for (const i of side.props) {
+      const st = room.props[i];
+      if (!st || st.owner !== owner.id) fail(`${sqName(i)} không còn là của ${owner.name}.`);
+      const sq = BOARD[i];
+      if (sq.group && groupIndexes(sq.group).some((g) => room.props[g].houses > 0)) fail(`Khu của ${sq.name} đang có nhà, bán nhà trước đã.`);
+    }
+    if (owner.money < side.money) fail(`${owner.name} không đủ tiền.`);
+  };
+  check(from, t.give);
+  check(to, t.get);
+  if (!t.give.props.length && !t.get.props.length && !t.give.money && !t.get.money) fail('Đề nghị trống trơn.');
+  const fromAfter = from.money - t.give.money + t.get.money - mortgageFees(room, t.get.props);
+  const toAfter = to.money - t.get.money + t.give.money - mortgageFees(room, t.give.props);
+  if (fromAfter < 0) fail(`${from.name} không đủ tiền nộp lãi 10% cho đất đang cắm sổ.`);
+  if (toAfter < 0) fail(`${to.name} không đủ tiền nộp lãi 10% cho đất đang cắm sổ.`);
+  return { from, to };
+}
+
+function proposeTrade(room, p, msg) {
+  const t = {
+    id: randomId(6),
+    from: p.id,
+    to: String(msg.to),
+    give: cleanTradeSide(msg.give),
+    get: cleanTradeSide(msg.get),
+  };
+  const { to } = validateTrade(room, t);
+  room.trades.push(t);
+  addLog(room, `🤝 ${p.name} gạ ${to.name} một kèo trao đổi.`);
+}
+
+function respondTrade(room, p, tradeId, accept) {
+  const t = room.trades.find((x) => x.id === tradeId);
+  if (!t || t.to !== p.id) fail('Không tìm thấy đề nghị.');
+  room.trades = room.trades.filter((x) => x !== t);
+  const from = getPlayer(room, t.from);
+  if (!accept) {
+    addLog(room, `🙅 ${p.name} từ chối kèo của ${from ? from.name : '?'}. "Thôi, em xin!"`);
+    return;
+  }
+  validateTrade(room, t);
+  const feeFrom = mortgageFees(room, t.get.props);
+  const feeTo = mortgageFees(room, t.give.props);
+  for (const i of t.give.props) room.props[i].owner = t.to;
+  for (const i of t.get.props) room.props[i].owner = t.from;
+  from.money += t.get.money - t.give.money - feeFrom;
+  p.money += t.give.money - t.get.money - feeTo;
+  addLog(room, `✅ ${from.name} và ${p.name} chốt kèo! Bắt tay, hẹn nhau đi nhậu.`);
+  if (feeFrom || feeTo) addLog(room, `🏦 Ngân hàng thu ${money(feeFrom + feeTo)} tiền lãi 10% cho đất đang cắm sổ.`);
+}
+
+function cancelTrade(room, p, tradeId) {
+  const t = room.trades.find((x) => x.id === tradeId);
+  if (!t || t.from !== p.id) fail('Không tìm thấy đề nghị.');
+  room.trades = room.trades.filter((x) => x !== t);
+}
+
+// ---------- Các hành động trong lượt ----------
+
+function requireTurn(room, p, ...phases) {
+  if (current(room) !== p) fail('Chưa đến lượt bạn, bình tĩnh!');
+  if (phases.length && !phases.includes(room.phase)) fail('Bây giờ không làm thế được.');
+}
+
+function doRoll(room, p) {
+  requireTurn(room, p, 'roll');
+  if (p.money < 0) fail('Đang nợ tiền! Bán nhà, cắm sổ hoặc tuyên bố phá sản.');
+  // Phòng demo (demo.js) có thể đặt sẵn kết quả xúc xắc cho vài lần đổ đầu
+  const [d1, d2] = room.rigDice && room.rigDice.length ? room.rigDice.shift() : rollDice();
+  room.dice = [d1, d2];
+  room.moveSeq += 1;
+  room.moveTrail = { id: p.id, seq: room.moveSeq, stops: [] };
+  room.lastCard = null;
+  const total = d1 + d2;
+  const doubles = d1 === d2;
+  addLog(room, `🎲 ${p.name} đổ được ${d1} + ${d2} = ${total}${doubles ? ' (đôi!)' : ''}.`);
+  if (p.inJail) {
+    room.canRollAgain = false;
+    if (doubles) {
+      p.inJail = false;
+      addLog(room, `🔓 ${p.name} đổ đôi, được ra tù!`);
+    } else {
+      p.jailTurns += 1;
+      if (p.jailTurns < 3) {
+        addLog(room, `⏳ ${p.name} vẫn ngồi tù (lần ${p.jailTurns}/3).`);
+        room.phase = 'end';
+        return;
+      }
+      pay(room, p, null, GD.JAIL_FINE, { toPot: true });
+      p.inJail = false;
+      addLog(room, `💰 ${p.name} ngồi đủ 3 lượt, nộp phạt ${money(GD.JAIL_FINE)} rồi được ra tù.`);
+    }
+  } else if (doubles) {
+    p.doublesCount += 1;
+    if (p.doublesCount >= 3) {
+      sendToJail(room, p, 'đổ đôi 3 lần liền, bị nghi gian lận!');
+      room.phase = 'end';
+      return;
+    }
+    room.canRollAgain = true;
+  } else {
+    room.canRollAgain = false;
+  }
+  moveForward(room, p, total);
+  landOn(room, p, total);
+  afterMove(room, p);
+}
+
+function declineBuy(room, p, now) {
+  const idx = room.pendingBuy;
+  if (room.settings.auction && alive(room).length > 1) {
+    addLog(room, `🙅 ${p.name} không mua ${sqName(idx)}.`);
+    startAuction(room, idx, now);
+  } else {
+    addLog(room, `🙅 ${p.name} chê ${sqName(idx)} đắt, đi tiếp.`);
+    room.pendingBuy = null;
+    afterMove(room, p);
+  }
+}
+
+function handleAction(room, playerId, msg, now = Date.now()) {
+  const p = getPlayer(room, playerId);
+  if (!p) fail('Bạn không ở trong phòng này.');
+  const type = msg && msg.type;
+
+  if (type === 'chat') {
+    const text = String(msg.text || '').trim().slice(0, 200);
+    if (!text) return;
+    room.chat.push({ t: Date.now(), from: p.id, text });
+    if (room.chat.length > 150) room.chat.shift();
+    return;
+  }
+
+  if (type === 'settings') {
+    if (room.hostId !== p.id) fail('Chỉ chủ phòng mới chỉnh luật được.');
+    if (room.phase !== 'lobby') fail('Ván đã bắt đầu, không chỉnh luật được nữa.');
+    updateSettings(room, msg.settings);
+    return;
+  }
+
+  if (type === 'start') {
+    if (room.hostId !== p.id) fail('Chỉ chủ phòng mới bắt đầu được.');
+    if (room.phase !== 'lobby') fail('Ván đã bắt đầu.');
+    if (room.players.length < MIN_PLAYERS) fail('Cần ít nhất 2 người mới chơi được.');
+    room.players = shuffle(room.players);
+    room.players.forEach((x) => resetPlayer(x, room.settings.startMoney));
+    resetBoard(room);
+    room.phase = 'roll';
+    if (room.settings.timeLimitMin) room.gameEndsAt = now + room.settings.timeLimitMin * 60000;
+    addLog(room, `🎉 Ván bắt đầu! Bốc thăm thứ tự: ${room.players.map((x) => x.name).join(' → ')}. Mỗi người cầm ${money(room.settings.startMoney)} lên phố.`, null);
+    touchTurn(room, now);
+    return;
+  }
+
+  if (type === 'restart') {
+    if (room.hostId !== p.id) fail('Chỉ chủ phòng mới làm được.');
+    if (room.phase !== 'over') fail('Ván chưa kết thúc.');
+    room.phase = 'lobby';
+    room.players.forEach((x) => resetPlayer(x, room.settings.startMoney));
+    resetBoard(room);
+    room.log = [];
+    addLog(room, '🔄 Quay lại phòng chờ. Chuẩn bị ván mới!');
+    return;
+  }
+
+  if (type === 'addBot' || type === 'removeBot') {
+    if (room.hostId !== p.id) fail('Chỉ chủ phòng mới thêm/bớt bot được.');
+    if (room.phase !== 'lobby') fail('Ván đã bắt đầu, không thêm/bớt bot được nữa.');
+    if (type === 'addBot') addBot(room);
+    else {
+      const b = getPlayer(room, String(msg.id));
+      if (!b || !b.isBot) fail('Không tìm thấy bot này.');
+      removePlayer(room, b.id);
+    }
+    return;
+  }
+
+  if (type === 'leave') {
+    if (room.phase !== 'lobby') fail('Đang chơi thì không rời được, hãy tuyên bố phá sản nếu muốn bỏ cuộc.');
+    removePlayer(room, p.id);
+    return;
+  }
+
+  if (!inGame(room)) fail('Ván chưa bắt đầu hoặc đã kết thúc.');
+  if (p.bankrupt) fail('Bạn đã phá sản, chỉ được xem thôi.');
+
+  switch (type) {
+    case 'roll': doRoll(room, p); break;
+    case 'buy': {
+      requireTurn(room, p, 'buy');
+      const idx = room.pendingBuy;
+      const sq = BOARD[idx];
+      if (p.money < sq.price) fail('Không đủ tiền mua. Cắm sổ đất khác hoặc bỏ qua.');
+      p.money -= sq.price;
+      room.props[idx].owner = p.id;
+      room.pendingBuy = null;
+      addLog(room, `🔑 ${p.name} mua ${sq.name} giá ${money(sq.price)}. ${pick(['Sổ đỏ chính chủ!', 'Đất vàng đấy!', 'Mua để đó, sau này cho con.', 'Chuẩn bị treo biển "Cho thuê".'])}`);
+      afterMove(room, p);
+      checkRailWin(room);
+      break;
+    }
+    case 'skipBuy':
+      requireTurn(room, p, 'buy');
+      declineBuy(room, p, now);
+      break;
+    case 'bid':
+      bid(room, p, msg.amount, now);
+      if (auctionDone(room, now)) finishAuction(room);
+      break;
+    case 'passAuction':
+      passAuction(room, p);
+      if (auctionDone(room, now)) finishAuction(room);
+      break;
+    case 'payJail': {
+      requireTurn(room, p, 'roll');
+      if (!p.inJail) fail('Bạn có ở tù đâu.');
+      if (p.money < GD.JAIL_FINE) fail('Không đủ tiền nộp phạt.');
+      pay(room, p, null, GD.JAIL_FINE, { toPot: true });
+      p.inJail = false;
+      addLog(room, `💰 ${p.name} nộp phạt ${money(GD.JAIL_FINE)}, ra tù hiên ngang.`);
+      break;
+    }
+    case 'useJailCard': {
+      requireTurn(room, p, 'roll');
+      if (!p.inJail) fail('Bạn có ở tù đâu.');
+      const jc = p.jailCards.shift();
+      if (!jc) fail('Bạn không có thẻ người quen.');
+      room.decks[jc.deck].push(jc.cardIdx);
+      p.inJail = false;
+      addLog(room, `🪪 ${p.name} rút thẻ "người quen" ra, được thả ngay. Quen biết là sức mạnh!`);
+      break;
+    }
+    case 'endTurn':
+      requireTurn(room, p, 'end');
+      if (p.money < 0) fail('Đang nợ tiền! Bán nhà, cắm sổ hoặc tuyên bố phá sản.');
+      nextTurn(room);
+      break;
+    case 'disaster':
+      requireTurn(room, p, 'disaster');
+      applyDisaster(room, p, msg.idx);
+      afterMove(room, p);
+      break;
+    case 'build': build(room, p, msg.idx); break;
+    case 'sell': sellHouse(room, p, msg.idx); break;
+    case 'mortgage': mortgage(room, p, msg.idx); break;
+    case 'unmortgage': unmortgage(room, p, msg.idx); break;
+    case 'bankrupt':
+      if (p.money >= 0 && !msg.force) fail('Bạn chưa nợ ai, đừng nản!');
+      if (msg.force) p.debtTo = null; // tự bỏ cuộc: tài sản trả về ngân hàng
+      declareBankrupt(room, p);
+      break;
+    case 'tradePropose': proposeTrade(room, p, msg); break;
+    case 'tradeRespond':
+      respondTrade(room, p, String(msg.tradeId), !!msg.accept);
+      checkRailWin(room);
+      break;
+    case 'tradeCancel': cancelTrade(room, p, String(msg.tradeId)); break;
+    case 'skipAfk': {
+      const c = current(room);
+      if (c === p) fail('Đây là lượt của bạn mà.');
+      if (c.connected) fail(`${c.name} vẫn đang online.`);
+      if (room.phase === 'auction') fail('Đợi đấu giá xong đã.');
+      addLog(room, `⏭️ ${p.name} bỏ qua lượt của ${c.name} (mất kết nối, chắc đang đi ăn phở).`);
+      nextTurn(room);
+      break;
+    }
+    default:
+      fail('Hành động không hợp lệ.');
+  }
+  flushMoney(room);
+  touchTurn(room, now);
+}
+
+// ---------- Đồng hồ: hết giờ lượt, hết giờ đấu giá, hết giờ ván ----------
+
+const TIMED_PHASES = ['roll', 'buy', 'disaster', 'end']; // các giai đoạn có đồng hồ đếm ngược lượt
+
+// Mỗi khi lượt/giai đoạn thay đổi thì đặt lại đồng hồ đếm ngược của lượt
+function touchTurn(room, now) {
+  if (!room.settings.turnSeconds || !TIMED_PHASES.includes(room.phase)) {
+    room.turnDeadline = null;
+    room.turnKey = null;
+    return;
+  }
+  const key = `${room.turn}|${room.phase}|${room.moveSeq}`;
+  if (key !== room.turnKey) {
+    room.turnKey = key;
+    room.turnDeadline = now + room.settings.turnSeconds * 1000;
+  }
+}
+
+function autoPlay(room, now) {
+  const p = current(room);
+  addLog(room, `⏰ ${p.name} hết giờ suy nghĩ, máy chơi hộ!`);
+  try {
+    if (p.money < 0) {
+      declareBankrupt(room, p);
+    } else if (room.phase === 'roll') {
+      doRoll(room, p);
+    } else if (room.phase === 'buy') {
+      declineBuy(room, p, now);
+    } else if (room.phase === 'disaster') {
+      applyDisaster(room, p, bestDisasterTarget(room, p));
+      afterMove(room, p);
+    } else if (room.phase === 'end') {
+      nextTurn(room);
+    }
+  } catch (e) {
+    if (!(e instanceof GameError)) throw e;
+    nextTurn(room);
+  }
+}
+
+// Gọi định kỳ (mỗi giây). Trả về true nếu trạng thái thay đổi.
+function tick(room, now = Date.now()) {
+  if (!inGame(room)) return false;
+  let changed = false;
+  if (room.phase === 'auction' && auctionDone(room, now)) {
+    finishAuction(room);
+    changed = true;
+  }
+  if (room.gameEndsAt && now >= room.gameEndsAt && room.phase !== 'auction') {
+    const ranked = alive(room).map((p) => ({ p, w: netWorth(room, p) })).sort((a, b) => b.w - a.w);
+    addLog(room, '⏰ HẾT GIỜ! Kiểm kê tài sản: ' + ranked.map((r) => `${r.p.name} ${money(r.w)}`).join(', ') + '.');
+    finishGame(room, ranked[0].p, ` với tổng tài sản ${money(ranked[0].w)}`);
+    return true;
+  }
+  if (room.turnDeadline && now >= room.turnDeadline && TIMED_PHASES.includes(room.phase)) {
+    autoPlay(room, now);
+    changed = true;
+  }
+  if (changed) {
+    flushMoney(room);
+    touchTurn(room, now);
+  }
+  return changed;
+}
+
+function publicState(room, now = Date.now()) {
+  return {
+    id: room.id,
+    hostId: room.hostId,
+    settings: room.settings,
+    phase: room.phase,
+    turn: room.turn,
+    dice: room.dice,
+    moveTrail: room.moveTrail,
+    canRollAgain: room.canRollAgain,
+    landedIdx: room.landedIdx ?? null,
+    landedHouses: room.landedHouses ?? -1,
+    pendingDisaster: room.pendingDisaster || null,
+    disasterTargets: room.phase === 'disaster' && current(room) ? disasterTargets(room, current(room)) : [],
+    pendingBuy: room.pendingBuy,
+    auction: room.auction,
+    props: room.props,
+    bank: room.bank,
+    pot: room.pot,
+    trades: room.trades,
+    log: room.log.slice(-80),
+    chat: room.chat.slice(-80),
+    lastCard: room.lastCard,
+    winnerId: room.winnerId,
+    ranking: room.ranking,
+    turnDeadline: room.turnDeadline,
+    gameEndsAt: room.gameEndsAt,
+    serverNow: now,
+    players: room.players.map((p) => ({
+      id: p.id, name: p.name, color: p.color, shape: p.shape, connected: p.connected, isBot: !!p.isBot,
+      pos: p.pos, money: p.money, inJail: p.inJail, jailTurns: p.jailTurns,
+      jailCards: p.jailCards.length, bankrupt: p.bankrupt,
+      worth: inGame(room) || room.phase === 'over' ? (p.bankrupt ? 0 : netWorth(room, p)) : null,
+    })),
+  };
+}
+
+module.exports = {
+  GameError, NAME_MAX, newRoom, addPlayer, addBot, removePlayer, handleAction, publicState, tick, randomId, calcRent, netWorth,
+  MAX_PLAYERS, AUCTION_START_MS, AUCTION_EXTEND_MS, bestDisasterTarget,
+};

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Huy hiệu công an">
+  <defs>
+    <radialGradient id="red" cx="50%" cy="40%" r="60%">
+      <stop offset="0" stop-color="#e8322b"/>
+      <stop offset="1" stop-color="#a50f14"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe27a"/>
+      <stop offset=".5" stop-color="#f2b818"/>
+      <stop offset="1" stop-color="#c88a06"/>
+    </linearGradient>
+  </defs>
+  <!-- vành răng cưa vàng -->
+  <g fill="url(#gold)">
+    <circle cx="50" cy="50" r="44"/>
+    <g id="t"><rect x="46" y="1" width="8" height="10" rx="2"/></g>
+    <use href="#t" transform="rotate(30 50 50)"/><use href="#t" transform="rotate(60 50 50)"/>
+    <use href="#t" transform="rotate(90 50 50)"/><use href="#t" transform="rotate(120 50 50)"/>
+    <use href="#t" transform="rotate(150 50 50)"/><use href="#t" transform="rotate(180 50 50)"/>
+    <use href="#t" transform="rotate(210 50 50)"/><use href="#t" transform="rotate(240 50 50)"/>
+    <use href="#t" transform="rotate(270 50 50)"/><use href="#t" transform="rotate(300 50 50)"/>
+    <use href="#t" transform="rotate(330 50 50)"/>
+  </g>
+  <circle cx="50" cy="50" r="36" fill="url(#red)" stroke="#7a0b0f" stroke-width="1.5"/>
+  <circle cx="50" cy="50" r="31" fill="none" stroke="url(#gold)" stroke-width="2"/>
+  <!-- ngôi sao vàng -->
+  <polygon fill="url(#gold)" stroke="#b07804" stroke-width="1"
+    points="50,24 56.5,42 75.7,42.6 60.5,54.4 65.9,72.8 50,62 34.1,72.8 39.5,54.4 24.3,42.6 43.5,42"/>
+</svg>
