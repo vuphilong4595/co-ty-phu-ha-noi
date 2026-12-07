@@ -349,6 +349,11 @@ function drawCard(room, p, deck, diceTotal) {
   const card = cards[cardIdx];
   if (card.a.t !== 'jailCard') order.push(cardIdx); // thẻ ra tù giữ lại cho tới khi dùng
   room.lastCard = { deck, text: card.text, playerId: p.id, at: Date.now() };
+  // Đánh dấu chặng tới ô thẻ: trình duyệt dừng quân ở đây, lật thẻ cho cả bàn đọc rồi mới cho quân làm theo thẻ
+  const trail = room.moveTrail;
+  if (trail && trail.id === p.id && trail.stops.length) {
+    trail.stops[trail.stops.length - 1].card = { deck, text: card.text, a: card.a };
+  }
   addLog(room, `${deck === 'chance' ? '🍀 Vận may' : '🏮 Cơ hội'} → ${p.name}: ${card.text}`);
 
   const a = card.a;

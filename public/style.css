@@ -167,6 +167,46 @@ label input, .share input, .chat-form input, .modal input[type=number], .modal s
 }
 .card-pop b { color: var(--accent); }
 @keyframes pop { 0% { transform: scale(.6); opacity: 0; } }
+
+/* Thẻ Vận may / Cơ hội lật giữa khung bàn cờ (client.js showCardFlip): mặt sau → lật ra nội dung → treo 4 giây */
+.card-flip {
+  position: fixed; z-index: 45; pointer-events: none; transform: translate(-50%, -50%);
+  width: min(300px, 78vw); aspect-ratio: 5 / 7; perspective: 1200px;
+  animation: cf-in .35s ease-out;
+}
+.card-flip.out { opacity: 0; transform: translate(-50%, -50%) scale(.85); transition: opacity .4s, transform .4s; }
+@keyframes cf-in { from { opacity: 0; transform: translate(-50%, -40%) scale(.6) rotate(-8deg); } }
+.cf-card {
+  position: relative; width: 100%; height: 100%; transform-style: preserve-3d;
+  transition: transform .7s cubic-bezier(.3, .7, .3, 1.2);
+}
+.card-flip.flipped .cf-card { transform: rotateY(180deg); }
+.cf-face {
+  position: absolute; inset: 0; border-radius: 18px; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  box-shadow: 0 14px 40px rgba(40, 25, 10, .45); border: 4px solid #fff8e8;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+}
+/* Mặt sau: màu bộ thẻ, hoa văn kẻ chéo, biểu tượng lớn */
+.cf-back { color: #fff8e8; }
+.chance .cf-back { background: repeating-linear-gradient(45deg, #1e8a4c 0 12px, #23a05a 12px 24px); }
+.chest .cf-back { background: repeating-linear-gradient(45deg, #b3261e 0 12px, #c9372c 12px 24px); }
+.cf-back-ic { font-size: 84px; line-height: 1; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .3)); }
+.cf-back-name { margin-top: 12px; font-size: 26px; font-weight: 800; letter-spacing: 3px; }
+/* Mặt trước: nội dung thẻ */
+.cf-front {
+  transform: rotateY(180deg); background: #fffaf0; padding: 18px 18px 22px; justify-content: flex-start; gap: 12px;
+}
+.cf-head {
+  width: calc(100% + 36px); margin: -18px -18px 4px; padding: 12px 0; border-radius: 14px 14px 0 0;
+  font-size: 22px; font-weight: 800; color: #fff8e8;
+}
+.chance .cf-head { background: #1e8a4c; }
+.chest .cf-head { background: #b3261e; }
+.cf-who { font-size: 15px; }
+.cf-text { font-size: 17px; font-weight: 600; line-height: 1.4; flex: 1; display: flex; align-items: center; }
+.cf-effect {
+  font-size: 15px; font-weight: 800; padding: 6px 12px; border-radius: 10px; background: #fff0c2; border: 2px dashed #e0a800;
+}
 .winner { font-size: 1.6em; font-weight: 800; }
 
 /* ----- panel bên phải ----- */

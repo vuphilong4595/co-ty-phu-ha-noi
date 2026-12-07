@@ -2,7 +2,8 @@
 // nên không thể "ăn gian" luật. Mỗi lần gọi step() bot làm tối đa 1 việc, có nghỉ giữa các bước
 // để người chơi kịp nhìn.
 const game = require('./game');
-const { BOARD, GROUPS } = require('./public/game-data');
+const GD = require('./public/game-data');
+const { BOARD, GROUPS } = GD;
 
 const THINK_MS = 900; // nghĩ trước mỗi bước
 const AFTER_ROLL_MS = 1900; // đợi quân đi xong trên màn hình
@@ -237,8 +238,11 @@ function step(room, now = Date.now()) {
   let wait = THINK_MS;
   if (type === 'roll') {
     // Thẻ bài dời quân đi tiếp (vd Vận may → về Xuất phát) thì quân đi lâu hơn, đợi người xem thấy hết
-    const stops = room.moveTrail && room.moveTrail.id === plan.bot.id ? room.moveTrail.stops.length : 1;
-    wait = AFTER_ROLL_MS + (stops > 1 ? 3200 : 0);
+    const trail = room.moveTrail && room.moveTrail.id === plan.bot.id ? room.moveTrail : null;
+    const stops = trail ? trail.stops.length : 1;
+    // Bốc thẻ thì đợi cả bàn xem lật thẻ xong (GD.CARD_PAUSE) rồi mới làm tiếp (vd chọn ô để phá)
+    const card = trail && trail.stops.some((s) => s.card) ? GD.CARD_PAUSE * 1000 : 0;
+    wait = AFTER_ROLL_MS + card + (stops > 1 ? 3200 : 0);
   }
   else if (type === 'bid' || type === 'passAuction') wait = AUCTION_MIN_MS + Math.random() * (AUCTION_MAX_MS - AUCTION_MIN_MS);
   room.botNextAt = now + wait;

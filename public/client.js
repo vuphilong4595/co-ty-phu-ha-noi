@@ -325,9 +325,46 @@
     shownPos[id] = s.to;
     updateTokens();
     if (s.fly || s.pause || !q.length) flash(s.to);
-    // Đường dài thì đi nhanh hơn; dừng ở ô giữa chừng thêm s.pause giây
-    const hop = Math.min(140, Math.max(60, 2600 / (q.filter((x) => !x.fly).length + 1)));
+    // Tới ô Vận may / Cơ hội: lật thẻ giữa màn hình cho cả bàn đọc, quân đứng chờ (s.pause) rồi mới làm theo thẻ
+    if (s.card) showCardFlip(s.card, id);
+    // Đường dài thì đi nhanh hơn (cùng nhịp với bàn 3D); dừng ở ô giữa chừng thêm s.pause giây
+    const hop = Math.min(170, Math.max(70, 2600 / (q.filter((x) => !x.fly).length + 1)));
     animTimers[id] = setTimeout(() => stepMove(id), hop + (s.pause ? s.pause * 1000 : 0));
+  }
+  // Thẻ Vận may / Cơ hội: hiện mặt sau thẻ giữa khung bàn cờ, lật ra nội dung, treo 4 giây rồi tắt
+  const CARD_FLIP_MS = 700;
+  const CARD_READ_MS = 4000;
+  function showCardFlip(card, playerId) {
+    const old = $('#card-flip');
+    if (old) old.remove();
+    const p = playerById(playerId);
+    const chance = card.deck === 'chance';
+    const deckName = chance ? 'Vận may' : 'Cơ hội';
+    const icon = chance ? '🍀' : '🏮';
+    const effect = cardEffect(card.a);
+    const el = document.createElement('div');
+    el.id = 'card-flip';
+    el.className = `card-flip ${chance ? 'chance' : 'chest'}`;
+    el.innerHTML = `
+      <div class="cf-card">
+        <div class="cf-face cf-back"><div class="cf-back-ic">${icon}</div><div class="cf-back-name">${deckName.toUpperCase()}</div></div>
+        <div class="cf-face cf-front">
+          <div class="cf-head">${icon} ${deckName}</div>
+          ${p ? `<div class="cf-who">${pawnIcon(p.color, 'sm')} <b style="color:${p.color}">${esc(p.name)}</b> bốc được</div>` : ''}
+          <div class="cf-text">${esc(card.text)}</div>
+          ${effect ? `<div class="cf-effect">${esc(effect)}</div>` : ''}
+        </div>
+      </div>`;
+    const wrap = document.querySelector('.board-wrap');
+    if (wrap) {
+      const r = wrap.getBoundingClientRect();
+      el.style.left = `${r.left + r.width / 2}px`;
+      el.style.top = `${r.top + r.height / 2}px`;
+    }
+    document.body.appendChild(el);
+    setTimeout(() => el.classList.add('flipped'), 350); // để kịp thấy mặt sau rồi mới lật
+    setTimeout(() => el.classList.add('out'), 350 + CARD_FLIP_MS + CARD_READ_MS);
+    setTimeout(() => el.remove(), 350 + CARD_FLIP_MS + CARD_READ_MS + 400);
   }
   function flash(i) {
     const el = document.querySelector(`.cell[data-idx="${i}"]`);
@@ -401,11 +438,8 @@
       btns.push('<button class="btn ghost" data-trade="1">🤝 Trao đổi</button>');
     }
 
-    let card = '';
-    if (state.lastCard && Date.now() - state.lastCard.at < 60000) {
-      const who = playerById(state.lastCard.playerId);
-      card = `<div class="card-pop"><b>${state.lastCard.deck === 'chance' ? '🍀 Vận may' : '🏮 Cơ hội'}</b> · ${esc(who ? who.name : '')}<br>${esc(state.lastCard.text)}</div>`;
-    }
+    // Thẻ bài không hiện ở đây nữa: lật thẻ lớn giữa bàn cờ (showCardFlip) khi quân tới ô
+    const card = '';
 
     const meta = [`🏦 Ngân hàng còn 🏠${state.bank.houses} · 🏨${state.bank.hotels}`];
     if (state.settings.jackpot) meta.push(`🍵 Hũ trà đá: <b>${money(state.pot)}</b>`);

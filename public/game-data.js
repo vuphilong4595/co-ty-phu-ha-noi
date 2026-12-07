@@ -156,7 +156,9 @@
   // Đổi chặng đi của server (moveTrail.stops) thành từng bước để vẽ quân đi:
   // walk = đi tới từng ô, back = lùi từng ô, jail = bay thẳng tới ô Đi tù.
   // Ô dừng giữa chừng (vd Vận may rồi thẻ bắt đi tiếp) có pause để người xem kịp thấy.
+  // Ô Vận may / Cơ hội: dừng lâu hơn để lật thẻ cho cả bàn đọc (CARD_PAUSE), rồi quân mới làm theo thẻ.
   const TRAIL_PAUSE = 0.8; // giây
+  const CARD_PAUSE = 5; // giây: lật thẻ ~0.7 giây + treo 4 giây + tắt
   function trailSteps(start, stops) {
     const steps = [];
     let cur = start;
@@ -167,7 +169,11 @@
         const n = back ? (cur - s.to + 40) % 40 : (s.to - cur + 40) % 40;
         for (let i = 1; i <= n; i++) steps.push({ to: (cur + (back ? -i : i) + 40) % 40 });
       }
-      if (k < stops.length - 1 && steps.length) steps[steps.length - 1].pause = TRAIL_PAUSE;
+      if (s.card && steps.length) {
+        const last = steps[steps.length - 1];
+        last.pause = CARD_PAUSE;
+        last.card = s.card;
+      } else if (k < stops.length - 1 && steps.length) steps[steps.length - 1].pause = TRAIL_PAUSE;
       cur = s.to;
     });
     return steps;
@@ -223,6 +229,6 @@
 
   return {
     CURRENCY, START_MONEY, GO_SALARY, JAIL_FINE, JAIL_POS, GROUPS, BOARD, CHANCE, CHEST, NAME_MAX, PLAYER_COLORS, PLAYER_COLOR_NAMES, PLAYER_SHAPES,
-    BANK_HOUSES, BANK_HOTELS, RULE_OPTIONS, trailSteps, rentInfo,
+    BANK_HOUSES, BANK_HOTELS, RULE_OPTIONS, trailSteps, rentInfo, CARD_PAUSE,
   };
 });
