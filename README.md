@@ -67,7 +67,9 @@ Railway và Fly.io làm tương tự. Lưu ý gói miễn phí của Render sẽ
 - Dừng ở đất người khác thì trả tiền thuê.
 - **Mua lại đất:** dừng ở ô phố của người khác, trả tiền thuê xong được mua đứt ô đó (cả nhà trên đất), tiền trả thẳng
   cho chủ. Giá = giá đất + giá nhà đã xây, cộng thêm: đất trống 20%, 1 nhà 40%, 2 nhà 70%, 3 nhà 100%, 4 nhà 150%.
-  Ô đang mất điện không phải trả thuê nhưng vẫn mua lại được. Không mua lại được khách sạn, ga, điện nước, ô đang cắm sổ.
+  Ô đang mất điện không phải trả thuê nhưng vẫn mua lại được. Không mua lại được khách sạn, ga, điện nước.
+- **Đất đang cắm sổ:** dừng vào thì không trả thuê, nhưng được mua luôn với giá chuộc sổ (110% giá đất + nhà), tiền trả
+  ngân hàng, đất hết cắm sổ và về tay người mua.
 - Gom đủ một khu màu thì tiền thuê đất trống gấp đôi và được xây nhà. Chỉ xây ở ô mình vừa dừng chân trong lượt:
   lần đầu đứng vào ô trống chỉ được mua; lần sau đứng vào thì xây thoải mái tới 4 nhà; khách sạn phải đợi lần đứng vào
   sau nữa. Không cần xây đều các ô trong khu.

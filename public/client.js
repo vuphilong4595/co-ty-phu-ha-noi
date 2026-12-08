@@ -460,10 +460,14 @@
         const st = state.props[b.idx];
         const owner = playerById(st.owner);
         const pct = Math.round(GD.BUYOUT_MARKUP[st.houses] * 100);
-        status = `🤝 Mua lại ${esc(BOARD[b.idx].name)}${st.houses ? ` cùng ${st.houses} nhà` : ''} của ${owner ? who(owner) : 'chủ đất'}?`
-          + `<div class="hint">Giá = giá đất${st.houses ? ' + giá nhà' : ''} cộng thêm ${pct}%, tiền trả thẳng cho chủ đất</div>`
-          + buyoutGain(b, st);
-        btns.push(`<button class="btn btn-big green" data-a="buyout" ${mine.money < b.price ? 'disabled' : ''}>🤝 Mua lại ${money(b.price)}</button>`);
+        status = b.mortgaged
+          // Đất đang cắm sổ: mua ngang giá chuộc sổ, tiền trả ngân hàng
+          ? `🏦 ${esc(BOARD[b.idx].name)}${st.houses ? ` cùng ${st.houses} nhà` : ''} của ${owner ? who(owner) : 'chủ đất'} đang cắm sổ ngân hàng. Chuộc ra mua luôn?`
+            + `<div class="hint">Giá = giá chuộc sổ (110% giá đất${st.houses ? ' + nhà' : ''}), tiền trả ngân hàng, đất hết cắm sổ</div>`
+          : `🤝 Mua lại ${esc(BOARD[b.idx].name)}${st.houses ? ` cùng ${st.houses} nhà` : ''} của ${owner ? who(owner) : 'chủ đất'}?`
+            + `<div class="hint">Giá = giá đất${st.houses ? ' + giá nhà' : ''} cộng thêm ${pct}%, tiền trả thẳng cho chủ đất</div>`;
+        status += buyoutGain(b, st);
+        btns.push(`<button class="btn btn-big green" data-a="buyout" ${mine.money < b.price ? 'disabled' : ''}>${b.mortgaged ? '🏦 Chuộc ra mua' : '🤝 Mua lại'} ${money(b.price)}</button>`);
         btns.push('<button class="btn ghost" data-a="skipBuyout">🙅 Thôi</button>');
         btns.push(`<button class="btn ghost" data-prop="${b.idx}">ℹ️ Xem</button>`);
       } else if (state.phase === 'xeomAsk') {
@@ -697,6 +701,7 @@
           <li>Dừng ở đất trống: mua theo giá gốc${s.auction ? '. Không mua thì đất được <b>đem ra đấu giá</b> cho cả bàn, kể cả bạn' : ''}.</li>
           <li>Dừng ở đất người khác: trả tiền thuê. Đất đang cắm sổ thì không phải trả.</li>
           <li><b>Mua lại đất:</b> trả tiền thuê xong (ô đang mất điện thì khỏi trả) được mua đứt ô phố đó của chủ (cả nhà trên đất). Giá = giá đất + giá nhà đã xây, cộng thêm: đất trống 20%, 1 nhà 40%, 2 nhà 70%, 3 nhà 100%, 4 nhà 150%. Không mua lại được khách sạn, ga, điện nước. Mua về lượt này chưa được xây thêm.</li>
+          <li><b>Đất đang cắm sổ:</b> dừng vào thì không trả thuê, nhưng được mua luôn với giá chuộc sổ (110% giá đất + nhà), tiền trả ngân hàng, đất hết cắm sổ và về tay người mua.</li>
           <li>Thuế và tiền phạt nộp cho ngân hàng${s.jackpot ? ', dồn vào <b>hũ tiền</b>. Ai dừng ở Xe ôm truyền thống thì ẵm cả hũ' : ''}.</li>
           ${s.trade ? '<li>Được trao đổi đất và tiền với người khác bất cứ lúc nào.</li>' : ''}
         </ul>

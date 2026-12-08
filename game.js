@@ -291,6 +291,7 @@ function chargeRent(room, p, idx, diceTotal, fixedRent) {
   if (!owner || owner === p || owner.bankrupt) return;
   if (st.mortgaged) {
     addLog(room, `😌 ${sqName(idx)} đang cắm sổ đỏ nên ${p.name} ở chùa miễn phí.`);
+    offerBuyout(room, p, idx); // đất đang cắm sổ: được mua với giá chuộc sổ
     return;
   }
   if (st.blackout) {
@@ -304,11 +305,15 @@ function chargeRent(room, p, idx, diceTotal, fixedRent) {
   offerBuyout(room, p, idx);
 }
 
-// Trả thuê xong (hoặc ô đang mất điện) được hỏi mua lại cả ô: chỉ ô phố chưa lên khách sạn,
-// người đang đi lượt, không đang nợ
+// Trả thuê xong (hoặc ô đang mất điện / đang cắm sổ) được hỏi mua lại cả ô: chỉ ô phố chưa lên khách sạn,
+// người đang đi lượt, không đang nợ.
+// Ô đang cắm sổ: mua ngang giá chuộc sổ (110% giá đất + nhà), tiền trả ngân hàng, ô hết cắm sổ về tay người mua.
 function offerBuyout(room, p, idx) {
-  const price = GD.buyoutPrice(idx, room.props[idx].houses);
-  if (price !== null && current(room) === p && p.money >= 0) room.pendingBuyout = { idx: Number(idx), price };
+  const st = room.props[idx];
+  if (GD.buyoutPrice(idx, st.houses) === null || current(room) !== p || p.money < 0) return;
+  room.pendingBuyout = st.mortgaged
+    ? { idx: Number(idx), price: GD.unmortgageCost(BOARD[idx], st.houses), mortgaged: true }
+    : { idx: Number(idx), price: GD.buyoutPrice(idx, st.houses) };
 }
 
 // Mua lại ô phố của người khác (cả nhà trên đó), tiền trả thẳng cho chủ cũ. Nhà giữ nguyên trên đất.
@@ -317,10 +322,19 @@ function buyout(room, p) {
   const st = room.props[b.idx];
   const owner = getPlayer(room, st.owner);
   if (p.money < b.price) fail('Không đủ tiền mua lại. Cắm sổ đất khác hoặc bỏ qua.');
+  const houses = st.houses ? ` cùng ${st.houses} nhà` : '';
+  if (b.mortgaged) {
+    // Chuộc sổ từ ngân hàng: tiền trả ngân hàng (chủ cũ đã vay 90% lúc cắm), ô hết cắm sổ, sang tên người mua
+    pay(room, p, null, b.price);
+    Object.assign(st, { owner: p.id, mortgaged: false });
+    room.pendingBuyout = null;
+    addLog(room, `🏦 ${p.name} chuộc sổ đỏ ${sqName(b.idx)}${houses} của ${owner.name} từ ngân hàng, giá ${money(b.price)}. Đất về tay ${p.name}.`);
+    updateBlackouts(room);
+    return;
+  }
   pay(room, p, owner, b.price);
   st.owner = p.id;
   room.pendingBuyout = null;
-  const houses = st.houses ? ` cùng ${st.houses} nhà` : '';
   addLog(room, `🤝 ${p.name} mua lại ${sqName(b.idx)}${houses} của ${owner.name} giá ${money(b.price)}. ${pick(['Tiền tươi thóc thật!', 'Sổ đỏ sang tên trong một nốt nhạc.', 'Chủ cũ cầm tiền mà lòng nặng trĩu.', 'Có tiền mua tiên cũng được.'])}`);
   updateBlackouts(room); // đổi chủ: có điện lại luôn
 }

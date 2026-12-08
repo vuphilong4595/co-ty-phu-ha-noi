@@ -101,6 +101,15 @@ const SCENARIOS = {
       own(room, bot, [[19, 2], [18, 0], [21, 5]]);
     },
   },
+  chuocso: {
+    title: '🏦 Dừng ở đất đang cắm sổ: chuộc ra mua',
+    note: 'Bấm Đổ xúc xắc → dừng ở Phố Hai Bà Trưng của Bot Tèo (đang cắm sổ, có 2 nhà). Không trả thuê, được hỏi chuộc ra mua với giá chuộc sổ (110% của đất + nhà = 440 củ), tiền trả ngân hàng.',
+    setup: ({ room, me, bot }) => {
+      me.pos = 12;
+      room.rigDice = [[3, 4]];
+      own(room, bot, [[19, 2, true]]);
+    },
+  },
   xaynha: {
     title: '🏗️ Đứng vào đất mình: gợi ý xây nhà',
     note: 'Bấm Đổ xúc xắc → dừng ở Phố Hai Bà Trưng của bạn (đủ khu cam, đang có 1 nhà). Bảng gợi ý hiện nút 2 / 3 / 4 nhà kèm chi phí và tiền thuê tăng thêm, bấm là xây một lèo.',
