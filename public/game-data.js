@@ -67,12 +67,12 @@
     P('Phố Đinh Tiên Hoàng', 'darkblue', 400, [50, 200, 600, 1400, 1700, 2000], 'View Hồ Gươm triệu đô. Rùa vẫn đang nhìn bạn.'),
   ];
 
-  // Thẻ bài (16 lá mỗi bộ như bản chuẩn).
+  // Thẻ bài: 16 lá mỗi bộ như bản chuẩn, thêm lá tấn công và các lá cho tiền.
   // Kiểu hành động (t): money, move, back, jail, jailCard, nearestRail, nearestUtil, repairs, payEach, collectEach,
   // disaster (Vận may: Thiên tai / Cơ hội: Có người chống lưng): người bốc chọn 1 ô đất của người khác để phá
   // 1 bậc; đất trống / 1 nhà thì mất luôn đất; khách sạn không phá được,
   // blackout (Cơ hội: Cắt điện): người bốc chọn 1 ô đất bất kỳ của đối thủ (kể cả khách sạn, ga, điện nước);
-  // ô đó mất điện, không thu tiền thuê cho tới khi mọi người còn chơi đều cán đích vòng đang đi (qua Xuất phát)
+  // ô đó mất điện, không thu tiền thuê cho tới khi chủ ô đi đủ 1 vòng (qua hết 40 ô) kể từ lúc bị cắt
   const CHANCE = [
     { text: 'THIÊN TAI! Bão quét qua phố. Chọn 1 ô đất của người khác để phá 1 bậc nhà.', a: { t: 'disaster' } },
     { text: 'Trúng Vietlott giải khuyến khích. Nhận 150 củ!', a: { t: 'money', n: 150 } },
@@ -91,11 +91,17 @@
     { text: 'Livestream bán hàng chốt đơn liên tục. Nhận 100 củ.', a: { t: 'money', n: 100 } },
     { text: 'Đặt xe ôm công nghệ, bị chở tới Điện lực hoặc Nước sạch gần nhất. Nếu có chủ, đổ lại xúc xắc và trả gấp 10 lần.', a: { t: 'nearestUtil' } },
     { text: 'Đặt Grab nhầm điểm đón, bị chở tới ga gần nhất. Nếu ga có chủ, trả gấp đôi tiền vé.', a: { t: 'nearestRail' } },
+    // Thêm lá cho tiền
+    { text: 'Cổ phiếu "ăn theo" tin đồn bỗng tăng trần 3 phiên. Chốt lời 200 củ!', a: { t: 'money', n: 200 } },
+    { text: 'Quán phở gia truyền nhờ bạn làm mẫu chụp quảng cáo. Nhận 120 củ.', a: { t: 'money', n: 120 } },
+    { text: 'Video bạn ăn bánh cuốn Thanh Trì lên xu hướng. Tiền quảng cáo về 80 củ.', a: { t: 'money', n: 80 } },
+    { text: 'Trúng thưởng bốc thăm siêu thị dịp khai trương. Nhận 60 củ.', a: { t: 'money', n: 60 } },
+    { text: 'Làm MC đám cưới cho bạn thân, nói hay cả họ khen. Mỗi người mừng bạn 20 củ.', a: { t: 'collectEach', n: 20 } },
   ];
 
   const CHEST = [
     { text: 'CÓ NGƯỜI CHỐNG LƯNG! Ô dù to gọi điện "xử lý" giúp. Chọn 1 ô đất của người khác để phá 1 bậc nhà.', a: { t: 'disaster' } },
-    { text: 'CẮT ĐIỆN! Điện lực "bảo trì đột xuất". Chọn 1 ô đất của đối thủ để cắt điện: ô đó không thu được tiền thuê cho tới khi mọi người đều chạy hết vòng, qua Xuất phát.', a: { t: 'blackout' } },
+    { text: 'CẮT ĐIỆN! Điện lực "bảo trì đột xuất". Chọn 1 ô đất của đối thủ để cắt điện: ô đó không thu được tiền thuê cho tới khi chủ đất đi đủ 1 vòng bàn cờ.', a: { t: 'blackout' } },
     { text: 'Bà ngoại lì xì Tết. Nhận 100 củ.', a: { t: 'money', n: 100 } },
     { text: 'Ăn bún chả phố cổ bị chặt chém. Trả 50 củ.', a: { t: 'money', n: -50 } },
     { text: 'Tiền điện tháng 7 về, điều hoà chạy cả đêm. Trả 100 củ.', a: { t: 'money', n: -100 } },
@@ -112,22 +118,32 @@
     { text: 'Sửa đường ống nước cả khu: 40 củ mỗi nhà, 115 củ mỗi khách sạn.', a: { t: 'repairs', house: 40, hotel: 115 } },
     { text: 'Đi họp tổ dân phố, có bồi dưỡng. Nhận 50 củ.', a: { t: 'money', n: 50 } },
     { text: 'Cho sinh viên thuê phòng trọ, thu tiền cọc. Nhận 100 củ.', a: { t: 'money', n: 100 } },
+    { text: 'NGỦ QUÊN! Tối qua bia hơi Tạ Hiện tới 2 giờ sáng. Bạn mất lượt tiếp theo.', a: { t: 'skipSelf' } },
+    { text: 'RỦ ĐI NHẬU! Mời 1 người đi bia hơi tăng ba. Bạn tỉnh như sáo, người kia say bí tỉ, mất lượt tiếp theo.', a: { t: 'skipOther' } },
+    { text: 'GIỜ RAP! Rap cho cả bàn nghe một đoạn. Ai thấy hay cho bạn 30 củ, không hay cũng phải cho 20 củ.', a: { t: 'rap', good: 30, bad: 20 } },
+    // Thêm lá cho tiền
+    { text: 'Mảnh đất quê được giải toả đền bù. Nhận 150 củ.', a: { t: 'money', n: 150 } },
+    { text: 'Bán quất Tết hết sạch từ 28 Tết. Lãi 100 củ.', a: { t: 'money', n: 100 } },
+    { text: 'Chơi hụi tới lượt mình hốt. Nhận 80 củ.', a: { t: 'money', n: 80 } },
+    { text: 'Dọn nhà tìm thấy phong bì lì xì năm ngoái quên bóc. Nhận 40 củ.', a: { t: 'money', n: 40 } },
+    { text: 'Tân gia nhà mới, cả xóm kéo tới. Mỗi người mừng 25 củ.', a: { t: 'collectEach', n: 25 } },
   ];
 
   // Người chơi không chọn quân, chỉ chọn màu: trong game là hình nộm màu đó, tên treo trên đầu.
   const NAME_MAX = 11; // tên dài nhất cỡ "Minh Phương"
   // Màu người chơi: bộ riêng, tránh 8 màu khu phố ở trên (nâu, xanh nhạt, hồng, cam, đỏ, vàng, xanh lá, xanh đậm)
   // để viền chủ đất trên ô không lẫn với dải màu khu.
-  // Tím, đỏ rượu vang, xanh ngọc, xanh chanh, xám bạc, tím than
-  const PLAYER_COLORS = ['#8e44ad', '#8e1b45', '#00b8a9', '#a6d916', '#9aa5b1', '#4834d4'];
-  const PLAYER_COLOR_NAMES = ['Tím', 'Đỏ rượu vang', 'Xanh ngọc', 'Xanh chanh', 'Xám bạc', 'Tím than'];
+  // Tím, vàng chói, xanh ngọc, xanh chanh, xám bạc, cam chói
+  const PLAYER_COLORS = ['#8e44ad', '#ffe500', '#00b8a9', '#a6d916', '#9aa5b1', '#ff5e00'];
+  const PLAYER_COLOR_NAMES = ['Tím', 'Vàng chói', 'Xanh ngọc', 'Xanh chanh', 'Xám bạc', 'Cam chói'];
   // Hình dáng nhân vật trên bàn 3D (người chơi chọn, được trùng nhau; màu thì không trùng)
   const PLAYER_SHAPES = [
-    { id: 'pawn', name: 'Hình nộm', icon: '♟️' },
     { id: 'rabbit', name: 'Thỏ', icon: '🐰' },
     { id: 'poo', name: 'Cục ị', icon: '💩' },
     { id: 'corgi', name: 'Corgi', icon: '🐕' },
     { id: 'penguin', name: 'Cánh cụt', icon: '🐧' },
+    { id: 'willy', name: 'Cậu nhỏ', icon: '🍆' },
+    { id: 'turtle', name: 'Rùa', icon: '🐢' },
   ];
 
   // Tiền thuê hiện tại của ô có chủ (để hiện trên ô thay cho giá mua). Cùng cách tính với calcRent ở game.js:
@@ -186,6 +202,16 @@
   const BANK_HOUSES = 32;
   const BANK_HOTELS = 12;
 
+  // Mua lại đất: trả tiền thuê xong được mua đứt ô phố của chủ (cả nhà trên đó). Không mua được khách sạn, ga, điện nước.
+  // Giá = (giá đất + giá nhà đã xây) × (1 + phần trăm cộng thêm theo số nhà): đất trống +20%, 1 nhà +40%,
+  // 2 nhà +70%, 3 nhà +100%, 4 nhà +150% (tiền thuê tăng vọt từ nhà thứ 3 nên ô nhiều nhà đắt hơn hẳn)
+  const BUYOUT_MARKUP = [0.2, 0.4, 0.7, 1.0, 1.5];
+  function buyoutPrice(idx, houses) {
+    const sq = BOARD[idx];
+    if (!sq || sq.type !== 'prop' || houses >= 5) return null;
+    return Math.round((sq.price + houses * GROUPS[sq.group].houseCost) * (1 + BUYOUT_MARKUP[houses]));
+  }
+
   // Tuỳ chọn phòng. Giá trị đầu tiên là mặc định (theo luật chính thức, riêng đấu giá mặc định tắt).
   const RULE_OPTIONS = {
     startMoney: {
@@ -216,6 +242,12 @@
       values: [false, true],
       names: ['Tắt (luật chuẩn)', 'Bật (luật nhà): 400 củ'],
     },
+    trade: {
+      label: 'Cho trao đổi đất',
+      values: [false, true],
+      names: ['Tắt (ẩn nút Trao đổi)', 'Bật'],
+      help: 'Bật thì có nút 🤝 Trao đổi để gạ kèo đổi đất và tiền với người khác.',
+    },
     timeLimitMin: {
       label: 'Giới hạn thời gian ván',
       values: [0, 30, 45, 60, 90],
@@ -231,6 +263,7 @@
   };
 
   return {
+    BUYOUT_MARKUP, buyoutPrice,
     CURRENCY, START_MONEY, GO_SALARY, JAIL_FINE, JAIL_POS, GROUPS, BOARD, CHANCE, CHEST, NAME_MAX, PLAYER_COLORS, PLAYER_COLOR_NAMES, PLAYER_SHAPES,
     BANK_HOUSES, BANK_HOTELS, RULE_OPTIONS, trailSteps, rentInfo, CARD_PAUSE,
   };

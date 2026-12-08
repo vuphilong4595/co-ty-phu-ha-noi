@@ -178,6 +178,7 @@ function unitTests() {
     const room = game.newRoom('U4');
     const a = game.addPlayer(room, { name: 'A' });
     const b = game.addPlayer(room, { name: 'B' });
+    room.settings.trade = true;
     game.handleAction(room, a.id, { type: 'start' }, now);
     room.props[39].owner = a.id;
     room.props[39].mortgaged = true;
@@ -253,6 +254,7 @@ function unitTests() {
     const a = game.addPlayer(room, { name: 'A' });
     const b = game.addPlayer(room, { name: 'B' });
     game.addPlayer(room, { name: 'C' });
+    room.settings.trade = true;
     game.handleAction(room, a.id, { type: 'start' }, now);
     for (const i of [5, 15, 25]) room.props[i].owner = a.id;
     room.props[35].owner = b.id;

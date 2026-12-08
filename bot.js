@@ -55,6 +55,18 @@ function buyDecision(room, bot) {
   return wantFactor(room, bot, idx) >= 1.4 ? 'buy' : 'skipBuy';
 }
 
+// Mua lại ô phố của người khác: giá đắt hơn giá gốc nên chỉ mua khi gom được khu / chặn người khác gom,
+// hoặc khi tiền còn rất dư
+function buyoutDecision(room, bot) {
+  const b = room.pendingBuyout;
+  const left = bot.money - b.price;
+  if (left < BUY_RESERVE) return 'skipBuyout';
+  const want = wantFactor(room, bot, b.idx);
+  if (want >= 1.8) return 'buyout'; // mua là gom đủ khu
+  if (want >= 1.4 && left >= BUILD_RESERVE) return 'buyout';
+  return left >= 3 * BUILD_RESERVE && want >= 1.15 ? 'buyout' : 'skipBuyout';
+}
+
 // Mỗi phiên đấu giá, mỗi bot chốt sẵn một mức giá tối đa (có chút ngẫu nhiên cho đỡ đoán được)
 const auctionCaps = new WeakMap();
 function auctionCap(room, bot) {
@@ -154,7 +166,9 @@ function turnAction(room, bot) {
     return { type: 'roll' };
   }
   if (room.phase === 'buy') return { type: buyDecision(room, bot) };
+  if (room.phase === 'buyout') return { type: buyoutDecision(room, bot) };
   if (room.phase === 'disaster') return { type: 'disaster', idx: game.bestDisasterTarget(room, bot) };
+  if (room.phase === 'pickSkip') return { type: 'pickSkip', target: game.bestSkipTarget(room, bot) };
   if (room.phase === 'end') return buildAction(room, bot) || unmortgageAction(room, bot) || { type: 'endTurn' };
   return null;
 }
@@ -164,6 +178,7 @@ function fallbackFor(room, msg) {
   if (msg.type === 'bid') return { type: 'passAuction' };
   if (['build', 'unmortgage'].includes(msg.type)) return { type: 'endTurn' };
   if (msg.type === 'buy') return { type: 'skipBuy' };
+  if (msg.type === 'buyout') return { type: 'skipBuyout' };
   if (['sell', 'mortgage'].includes(msg.type)) return { type: 'bankrupt' };
   if (['payJail', 'useJailCard'].includes(msg.type)) return { type: 'roll' };
   if (msg.type === 'tradeRespond') return { ...msg, accept: false };
@@ -183,6 +198,19 @@ function choose(room) {
     if (!waiting.length) return null;
     const bot = waiting[Math.floor(Math.random() * waiting.length)];
     return { bot, msg: auctionAction(room, bot) };
+  }
+
+  // Thẻ Rap: bot nghe xong (lật thẻ + vài giây) thì chấm, phần nhiều là khen hay
+  if (room.phase === 'rap' && room.rap) {
+    const r = room.rap;
+    const bot = bots.find((b) => b.id !== r.by && !(b.id in r.votes));
+    if (bot) {
+      if (!r.botAt) r.botAt = r.openAt + 3000 + Math.random() * 4000;
+      if (Date.now() < r.botAt) return null;
+      r.botAt = 0;
+      return { bot, msg: { type: 'rapVote', good: Math.random() < 0.7 } };
+    }
+    return null;
   }
 
   for (const t of room.trades) {
@@ -223,7 +251,7 @@ function act(room, bot, msg, now) {
 
 // Gọi định kỳ. Trả về true nếu bot vừa làm gì đó (cần gửi trạng thái mới cho mọi người).
 function step(room, now = Date.now()) {
-  if (!['roll', 'buy', 'auction', 'disaster', 'end'].includes(room.phase)) return false;
+  if (!['roll', 'buy', 'buyout', 'auction', 'disaster', 'pickSkip', 'rap', 'end'].includes(room.phase)) return false;
   const key = stateKey(room);
   if (key !== room.botKey) {
     // Có gì mới (người thật vừa đi, vừa trả giá...) thì bot nghĩ một chút rồi mới làm

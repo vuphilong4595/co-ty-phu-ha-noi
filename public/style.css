@@ -465,3 +465,22 @@ label input, .share input, .chat-form input, .modal input[type=number], .modal s
 .shape-picker button.sel { background: #fff3c4; }
 .lobby-players .pc .pawn, .pcard .pc .pawn { width: 24px; height: 32px; }
 .token .pawn { width: 70%; height: 86%; margin-top: 4%; }
+
+/* Gợi ý xây nhà ở ô đang đứng: mỗi mức nhà một nút, kèm chi phí và tiền thuê thu được */
+.build-offer { margin-top: 8px; padding: 8px; border-radius: 10px; background: rgba(46, 160, 67, .08); border: 1px solid rgba(46, 160, 67, .35); }
+.build-title { font-weight: 600; margin-bottom: 6px; }
+.build-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; margin-bottom: 4px; }
+.btn.build-opt { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; font-size: 12px; line-height: 1.25; }
+.btn.build-opt b { font-size: 14px; }
+.btn.build-opt .gain { color: #1e8e3e; font-weight: 600; }
+.btn.build-opt:disabled .gain { color: inherit; }
+
+/* Lợi ích nếu mua lại ô đất */
+.buyout-gain { margin-top: 6px; padding: 6px 8px; border-radius: 10px; background: rgba(46, 160, 67, .08); border: 1px solid rgba(46, 160, 67, .35); font-size: 12px; line-height: 1.45; text-align: left; }
+
+/* Người bị thẻ mất lượt: chữ ZZZ trên quân cờ 2D và cạnh tên trong danh sách */
+.token { position: relative; }
+.token .zzz { position: absolute; top: -9px; right: -10px; font-size: 9px; font-weight: 900; color: #2f6fd6; letter-spacing: -.5px;
+  text-shadow: 0 0 2px #fff, 0 0 2px #fff; pointer-events: none; animation: zzz-float 1.6s ease-in-out infinite; }
+@keyframes zzz-float { 0%, 100% { transform: translateY(0); opacity: .85; } 50% { transform: translateY(-3px); opacity: 1; } }
+.zzz-tag { font-size: 11px; font-weight: 900; color: #2f6fd6; }

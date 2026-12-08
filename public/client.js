@@ -34,7 +34,6 @@
   let modal = null; // { type: 'prop', idx } | { type: 'trade' } | { type: 'confirm' }
   const shownPos = {}; // vị trí đang hiển thị (để chạy animation từng bước)
   const animTimers = {};
-  let lastDiceKey = '';
   let lastLogLen = 0;
   let seenChat = 0;
   let activeTab = null; // 'log' | 'chat' | null (đang thu gọn)
@@ -286,7 +285,8 @@
       if (p.bankrupt) continue;
       const pos = shownPos[p.id] ?? p.pos;
       const cell = document.querySelector(`.cell[data-idx="${pos}"] .tk`);
-      if (cell) cell.insertAdjacentHTML('beforeend', `<span class="token${p.id === me ? ' me' : ''}${p.inJail ? ' jailed' : ''}" style="--c:${p.color}" title="${esc(p.name)}">${pawnIcon(p.color)}</span>`);
+      const zzz = p.skipTurns ? '<b class="zzz" title="Mất lượt tiếp theo">ZZZ</b>' : ''; // bị thẻ mất lượt
+      if (cell) cell.insertAdjacentHTML('beforeend', `<span class="token${p.id === me ? ' me' : ''}${p.inJail ? ' jailed' : ''}" style="--c:${p.color}" title="${esc(p.name)}">${pawnIcon(p.color)}${zzz}</span>`);
     }
   }
 
@@ -394,14 +394,10 @@
     el.classList.add('landing');
   }
 
-  const DIE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
   function renderCenter() {
     const cur = state.players[state.turn];
     const mine = mePlayer();
     const myTurn = cur && cur.id === me && state.phase !== 'over';
-    const diceKey = state.dice ? `${state.dice.join()}-${state.log.length}` : '';
-    const rolled = diceKey && diceKey !== lastDiceKey && state.log.some((l) => l.text.startsWith('🎲'));
-    lastDiceKey = diceKey;
 
     let status = '';
     const btns = [];
@@ -417,6 +413,32 @@
       if (state.hostId === me) btns.push('<button class="btn btn-big green" data-a="restart">🔄 Chơi ván mới</button>');
     } else if (state.phase === 'auction' && state.auction) {
       status = renderAuction(mine);
+    } else if (state.phase === 'rap' && state.rap) {
+      // Thẻ Rap: người bốc rap, những người còn lại bấm chấm hay / không hay
+      const r = state.rap;
+      const rapper = playerById(r.by);
+      const voters = state.players.filter((p) => !p.bankrupt && p.id !== r.by);
+      const done = voters.filter((p) => p.id in r.votes).length;
+      const progress = `<div class="hint">Đã chấm ${done}/${voters.length} · còn <b class="clock" data-deadline="${r.endsAt}"></b></div>`;
+      if (r.by === me) {
+        status = `🎤 Tới lượt bạn <b>rap</b> cho cả bàn nghe! Mọi người đang chấm điểm.${progress}`;
+      } else if (mine && !mine.bankrupt) {
+        const voted = me in r.votes;
+        status = `🎤 ${who(rapper)} đang rap. Bạn thấy sao?${voted ? `<div class="hint">Bạn đã chấm: ${r.votes[me] ? '🔥 Hay' : '😐 Chưa hay'}</div>` : ''}${progress}`;
+        if (!voted) {
+          btns.push(`<button class="btn btn-big green" data-rap="1">🔥 Hay (cho ${money(r.good)})</button>`);
+          btns.push(`<button class="btn" data-rap="0">😐 Chưa hay (cho ${money(r.bad)})</button>`);
+        }
+      } else {
+        status = `🎤 ${who(rapper)} đang rap cho cả bàn nghe.${progress}`;
+      }
+    } else if (myTurn && state.phase === 'pickSkip') {
+      // Thẻ Mất lượt (chọn người): bấm tên người muốn bắt mất lượt
+      status = '🍻 Rủ ai đi nhậu? Người đó say, <b>mất lượt</b> tiếp theo:';
+      for (const p of state.players) {
+        if (p.bankrupt || p.id === me || p.skipTurns) continue; // đang mất lượt rồi thì không chọn được nữa
+        btns.push(`<button class="btn" data-skip="${p.id}" style="border-color:${p.color}">${who(p)}</button>`);
+      }
     } else if (myTurn) {
       if (state.phase === 'roll') {
         status = cur.inJail ? `👮 Bạn đang ngồi tù (lần ${cur.jailTurns + 1}/3)` : state.canRollAgain ? '🎉 Đổ đôi! Được đổ tiếp' : '👉 Lượt của bạn!';
@@ -431,20 +453,31 @@
         btns.push(`<button class="btn btn-big green" data-a="buy" ${mine.money < sq.price ? 'disabled' : ''}>🔑 Mua ${money(sq.price)}</button>`);
         btns.push('<button class="btn ghost" data-a="skipBuy">🙅 Thôi, đắt</button>');
         btns.push(`<button class="btn ghost" data-prop="${state.pendingBuy}">ℹ️ Xem</button>`);
+      } else if (state.phase === 'buyout' && state.pendingBuyout) {
+        // Vừa trả tiền thuê: được mua lại cả ô (kể cả nhà) của chủ đất
+        const b = state.pendingBuyout;
+        const st = state.props[b.idx];
+        const owner = playerById(st.owner);
+        const pct = Math.round(GD.BUYOUT_MARKUP[st.houses] * 100);
+        status = `🤝 Mua lại ${esc(BOARD[b.idx].name)}${st.houses ? ` cùng ${st.houses} nhà` : ''} của ${owner ? who(owner) : 'chủ đất'}?`
+          + `<div class="hint">Giá = giá đất${st.houses ? ' + giá nhà' : ''} cộng thêm ${pct}%, tiền trả thẳng cho chủ đất</div>`
+          + buyoutGain(b, st);
+        btns.push(`<button class="btn btn-big green" data-a="buyout" ${mine.money < b.price ? 'disabled' : ''}>🤝 Mua lại ${money(b.price)}</button>`);
+        btns.push('<button class="btn ghost" data-a="skipBuyout">🙅 Thôi</button>');
+        btns.push(`<button class="btn ghost" data-prop="${b.idx}">ℹ️ Xem</button>`);
       } else if (state.phase === 'disaster') {
         // Thẻ Thiên tai / Có người chống lưng: chọn 1 ô đất của người khác để phá 1 bậc
         // Chọn bằng cách bấm thẳng vào ô trên bàn: ô không phá được bị làm mờ, ô phá được sáng và nhấp nhô
         status = state.pendingKind === 'blackout'
           ? '🔌 Cắt điện! Bấm vào 1 ô <b>sáng</b> trên bàn để cắt điện.'
-            + '<div class="hint">Ô mất điện không thu được tiền thuê cho tới khi mọi người đều qua Xuất phát</div>'
+            + '<div class="hint">Ô mất điện không thu được tiền thuê cho tới khi chủ đất đi đủ 1 vòng (40 ô)</div>'
           : `${state.pendingDisaster === 'chest' ? '🕴️ Có người chống lưng!' : '🌪️ Thiên tai!'} Bấm vào 1 ô <b>sáng</b> trên bàn để phá.`
             + '<div class="hint">2–4 nhà: bớt 1 nhà · đất trống / 1 nhà: chủ mất luôn đất</div>';
       } else if (state.phase === 'end') {
-        status = '✅ Xây nhà, trao đổi... rồi kết thúc lượt';
         btns.push(`<button class="btn btn-big" data-a="endTurn" ${mine.money < 0 ? 'disabled' : ''}>⏭️ Kết thúc lượt</button>`);
       }
     } else if (cur) {
-      status = `⏳ Đang chờ ${who(cur)}${state.phase === 'buy' ? ' suy nghĩ có mua đất không' : state.phase === 'disaster' ? (state.pendingKind === 'blackout' ? ' chọn đất để cắt điện' : ' chọn đất để phá') : ''}...`;
+      status = `⏳ Đang chờ ${who(cur)}${state.phase === 'buy' ? ' suy nghĩ có mua đất không' : state.phase === 'buyout' ? ' suy nghĩ có mua lại đất không' : state.phase === 'pickSkip' ? ' chọn người bắt mất lượt' : state.phase === 'disaster' ? (state.pendingKind === 'blackout' ? ' chọn đất để cắt điện' : ' chọn đất để phá') : ''}...`;
       if (!cur.connected && mine && !mine.bankrupt) btns.push('<button class="btn ghost" data-a="skipAfk">⏭️ Bỏ qua lượt (mất kết nối)</button>');
     }
 
@@ -453,8 +486,15 @@
         status += `<div style="color:var(--accent)">💸 Bạn đang nợ ${money(-mine.money)}! Bán nhà/cắm sổ (bấm vào ô đất) hoặc phá sản.</div>`;
         btns.push('<button class="btn red" data-a="bankrupt">💀 Phá sản</button>');
       }
-      btns.push('<button class="btn ghost" data-trade="1">🤝 Trao đổi</button>');
+      if (state.settings.trade) btns.push('<button class="btn ghost" data-trade="1">🤝 Trao đổi</button>');
     }
+
+    // Đứng ở ô phố của mình mà được xây: gợi ý luôn các mức nhà, kèm chi phí và tiền thuê thu được
+    buildChoices = 0;
+    if (myTurn && mine && mine.money >= 0 && ['roll', 'end'].includes(state.phase)) status += buildOffer(mine);
+    // Hết việc để làm (không xây được gì, không nợ, không có kèo trao đổi chờ trả lời) thì 3 giây sau tự kết thúc lượt
+    scheduleAutoEnd(!!(myTurn && state.phase === 'end' && mine && mine.money >= 0 && !buildChoices
+      && !state.trades.some((t) => t.to === me)));
 
     // Thẻ bài không hiện ở đây nữa: lật thẻ lớn giữa bàn cờ (showCardFlip) khi quân tới ô
     const card = '';
@@ -466,10 +506,8 @@
       ? `<div class="turn-clock">⏰ ${myTurn ? 'Bạn còn' : 'Lượt còn'} <b class="clock" data-deadline="${state.turnDeadline}"></b></div>` : '';
 
     const bidFocused = document.activeElement && document.activeElement.id === 'bid-input';
-    const d = state.dice;
     $('#center').innerHTML = `
       <div class="logo"><small>CỜ TỶ PHÚ</small>Hà Nội 🐢</div>
-      <div class="dice">${d ? d.map((x) => `<div class="die${rolled ? ' roll' : ''}">${DIE[x]}</div>`).join('') : '<div class="die">?</div><div class="die">?</div>'}</div>
       <div class="status">${status}</div>
       ${turnClock}
       <div class="actions">${btns.join('')}</div>
@@ -496,10 +534,91 @@
       bidDraft = '';
       return;
     }
+    const sk = e.target.closest('[data-skip]');
+    if (sk) { e.stopPropagation(); act({ type: 'pickSkip', target: sk.dataset.skip }); return; }
+    const rp = e.target.closest('[data-rap]');
+    if (rp) { e.stopPropagation(); act({ type: 'rapVote', good: rp.dataset.rap === '1' }); return; }
+    const bd = e.target.closest('[data-build]');
+    if (bd) { e.stopPropagation(); act({ type: 'build', idx: state.landedIdx, to: Number(bd.dataset.build) }); return; }
     const pr = e.target.closest('[data-prop]');
     if (pr) { e.stopPropagation(); openProp(Number(pr.dataset.prop)); return; }
     if (e.target.closest('[data-trade]')) { e.stopPropagation(); openTrade(); }
   }, true);
+
+  // ---------- Lợi ích nếu mua lại ô đất: chỉ báo tiền thuê thu được sau khi mua ----------
+  function buyoutGain(b, st) {
+    const sq = BOARD[b.idx];
+    const others = BOARD.map((x, j) => (x.group === sq.group && j !== b.idx ? j : -1)).filter((j) => j >= 0);
+    const fullAfter = others.every((j) => state.props[j].owner === me);
+    const rent = st.houses ? sq.rent[st.houses] : sq.rent[0] * (fullAfter ? 2 : 1);
+    return `<div class="buyout-gain">💰 Mua xong cho thuê được <b>${money(rent)}</b> mỗi lần có người dừng ở đây</div>`;
+  }
+
+  // ---------- Tự kết thúc lượt khi không còn gì để làm ----------
+  // Đợi quân đi xong (và không mở bảng chi tiết ô) rồi đếm 3 giây, số giây hiện trên nút Kết thúc lượt.
+  // Có gì mới (nhật ký thêm dòng) thì đếm lại từ đầu.
+  const AUTO_END_MS = 3000;
+  let autoEnd = null;
+  function scheduleAutoEnd(ok) {
+    if (!ok) {
+      if (autoEnd) clearInterval(autoEnd.timer);
+      autoEnd = null;
+      return;
+    }
+    const last = state.log[state.log.length - 1];
+    const key = `${state.turn}|${last ? last.t : ''}|${state.log.length}`;
+    if (autoEnd && autoEnd.key === key) return;
+    if (autoEnd) clearInterval(autoEnd.timer);
+    const job = { key, at: 0 };
+    job.timer = setInterval(() => {
+      const btn = $('#center [data-a="endTurn"]');
+      if (movesBusy() || modal) {
+        job.at = 0;
+        if (btn) btn.textContent = '⏭️ Kết thúc lượt';
+        return;
+      }
+      if (!job.at) job.at = Date.now() + AUTO_END_MS;
+      const left = Math.ceil((job.at - Date.now()) / 1000);
+      if (left <= 0) {
+        clearInterval(job.timer);
+        act({ type: 'endTurn' });
+        return;
+      }
+      if (btn) btn.textContent = `⏭️ Kết thúc lượt (${left})`;
+    }, 200);
+    autoEnd = job;
+  }
+
+  // ---------- Gợi ý xây nhà ở ô đang đứng ----------
+  let buildChoices = 0; // số nút xây đang bấm được (0 thì coi như hết việc trong lượt)
+  function buildOffer(mine) {
+    const i = state.landedIdx;
+    if (i === null || i === undefined || mine.pos !== i || state.landedHouses < 0) return '';
+    const sq = BOARD[i];
+    const st = state.props[i];
+    if (!sq || sq.type !== 'prop' || !st || st.owner !== me || st.houses >= 5) return '';
+    const group = BOARD.map((x, j) => (x.group === sq.group ? j : -1)).filter((j) => j >= 0);
+    if (group.some((j) => state.props[j].owner !== me || state.props[j].mortgaged)) return '';
+    const hc = GROUPS[sq.group].houseCost;
+    const rentNow = st.houses ? sq.rent[st.houses] : sq.rent[0] * 2;
+    // Nhà 1–4 xây một lèo; khách sạn chỉ khi lúc đứng vào đã đủ 4 nhà
+    const targets = st.houses < 4 ? [1, 2, 3, 4].filter((n) => n > st.houses) : state.landedHouses >= 4 ? [5] : [];
+    if (!targets.length) {
+      return `<div class="build-offer"><div class="hint">🏨 Đủ 4 nhà rồi. Khách sạn phải đợi lần sau đứng vào ô này.</div></div>`;
+    }
+    const rows = targets.map((n) => {
+      const cost = (n - st.houses) * hc;
+      const rent = sq.rent[n];
+      const bankShort = n === 5 ? state.bank.hotels < 1 : state.bank.houses < n - st.houses;
+      const why = mine.money < cost ? 'Không đủ tiền' : bankShort ? 'Ngân hàng hết nhà' : '';
+      if (!why) buildChoices += 1;
+      const label = n === 5 ? '🏨 Khách sạn' : `🏠 ${n} nhà`;
+      return `<button class="btn build-opt" data-build="${n}" ${why ? `disabled title="${why}"` : ''}>
+        <b>${label}</b><span>Tốn ${money(cost)}</span><span class="gain">Thuê ${money(rentNow)} → ${money(rent)} (+${money(rent - rentNow)})</span></button>`;
+    }).join('');
+    return `<div class="build-offer"><div class="build-title">🏗️ Xây ở ${esc(sq.name)}? <span class="hint">(đang có ${st.houses ? `${st.houses} nhà` : 'đất trống'}, mỗi nhà ${money(hc)})</span></div>
+      <div class="build-opts">${rows}</div></div>`;
+  }
 
   // ---------- Đấu giá ----------
   function renderAuction(mine) {
@@ -568,8 +687,9 @@
           <li>Qua Xuất phát nhận ${GD.GO_SALARY} củ${s.doubleGo ? ', dừng đúng ô thì nhận gấp đôi' : ''}.</li>
           <li>Dừng ở đất trống: mua theo giá gốc${s.auction ? '. Không mua thì đất được <b>đem ra đấu giá</b> cho cả bàn, kể cả bạn' : ''}.</li>
           <li>Dừng ở đất người khác: trả tiền thuê. Đất đang cắm sổ thì không phải trả.</li>
+          <li><b>Mua lại đất:</b> trả tiền thuê xong (ô đang mất điện thì khỏi trả) được mua đứt ô phố đó của chủ (cả nhà trên đất). Giá = giá đất + giá nhà đã xây, cộng thêm: đất trống 20%, 1 nhà 40%, 2 nhà 70%, 3 nhà 100%, 4 nhà 150%. Không mua lại được khách sạn, ga, điện nước. Mua về lượt này chưa được xây thêm.</li>
           <li>Thuế và tiền phạt nộp cho ngân hàng${s.jackpot ? ', dồn vào <b>hũ Trà đá</b>. Ai dừng ở Trà đá vỉa hè thì ẵm cả hũ' : ''}.</li>
-          <li>Được trao đổi đất và tiền với người khác bất cứ lúc nào.</li>
+          ${s.trade ? '<li>Được trao đổi đất và tiền với người khác bất cứ lúc nào.</li>' : ''}
         </ul>
         <h4>🏠 Nhà và khách sạn</h4>
         <ul>
@@ -578,7 +698,9 @@
           <li>Lần đầu đứng vào ô trống chỉ được <b>mua đất</b>. Lần sau đứng vào ô đó thì xây thoải mái, tối đa <b>4 nhà</b>.</li>
           <li><b>Khách sạn</b> phải đợi lần đứng vào sau nữa (lúc đứng vào đã đủ 4 nhà). Không cần xây đều các ô trong khu.</li>
           <li>Thẻ <b>🌪️ Thiên tai</b> (Vận may) và <b>🕴️ Có người chống lưng</b> (Cơ hội): chọn 1 ô đất của người khác để phá 1 bậc nhà. Đất trống hoặc 1 nhà thì bị san phẳng, chủ mất luôn đất. Không phá được khách sạn, ga, điện nước.</li>
-          <li>Thẻ <b>🔌 Cắt điện</b> (Cơ hội): chọn 1 ô bất kỳ của đối thủ (kể cả khách sạn, ga, điện nước) để cắt điện. Ô mất điện không thu được tiền thuê cho tới khi tất cả người còn chơi đều chạy hết vòng đang đi (qua Xuất phát).</li>
+          <li>Thẻ <b>🔌 Cắt điện</b> (Cơ hội): chọn 1 ô bất kỳ của đối thủ (kể cả khách sạn, ga, điện nước) để cắt điện. Ô mất điện không thu được tiền thuê cho tới khi chủ đất đi đủ 1 vòng bàn cờ (40 ô) kể từ lúc bị cắt. Lùi thì phải đi bù, bị đưa vào tù không tính là đi. Ô đổi chủ thì chủ mới đi lại từ đầu.</li>
+          <li>Thẻ <b>🎤 Giờ rap</b> (Cơ hội): người bốc rap cho cả bàn nghe, mỗi người còn lại bấm chấm: hay thì cho 30 củ, chưa hay cho 20 củ. Sau 30 giây ai chưa chấm tính là chưa hay.</li>
+          <li>Thẻ <b>💤 Ngủ quên</b> (Cơ hội): bạn mất lượt tiếp theo. Thẻ <b>🍻 Rủ đi nhậu</b> (Cơ hội): chọn 1 người khác, người đó mất lượt tiếp theo.</li>
           <li>Ngân hàng chỉ có <b>${GD.BANK_HOUSES} nhà</b> và <b>${GD.BANK_HOTELS} khách sạn</b>. Hết thì phải đợi người khác bán lại.</li>
           <li>Bán nhà lại cho ngân hàng được nửa giá.</li>
         </ul>
@@ -591,7 +713,7 @@
         <ul>
           <li>Phải đi tù khi dừng ô Đi ngược chiều, bốc phải thẻ, hoặc đổ đôi 3 lần liền.</li>
           <li>Được ra tù khi đổ đôi, nộp ${GD.JAIL_FINE} củ, hoặc dùng thẻ người quen. Ngồi đủ 3 lượt thì bắt buộc nộp phạt.</li>
-          <li>Trong lúc ngồi tù vẫn thu tiền thuê và trao đổi bình thường.</li>
+          <li>Trong lúc ngồi tù vẫn thu tiền thuê${s.trade ? ' và trao đổi' : ''} bình thường.</li>
         </ul>
         <h4>💀 Phá sản</h4>
         <ul>
@@ -636,6 +758,7 @@
         p.isBot ? '🤖' : '',
         p.inJail ? '<img src="/badge.svg" class="badge-ic sm" alt="đang ở tù" title="Đang ở tù">' : '',
         p.jailCards ? '🪪' : '',
+        p.skipTurns ? '<span class="zzz-tag" title="Mất lượt tiếp theo">ZZZ</span>' : '',
         p.connected ? '' : '📴',
         p.bankrupt ? '💀' : '',
       ].join('');
@@ -695,8 +818,11 @@
       case 'repairs': return `Sửa nhà: ${a.house} ${C}/nhà, ${a.hotel} ${C}/khách sạn`;
       case 'payEach': return `Trả mỗi người ${a.n} ${C}`;
       case 'collectEach': return `Mỗi người trả ${a.n} ${C}`;
+      case 'skipSelf': return 'Mất lượt tiếp theo';
+      case 'skipOther': return 'Chọn 1 người bắt mất lượt tiếp theo';
+      case 'rap': return `Rap cho cả bàn: hay thì mỗi người cho ${a.good} ${C}, chưa hay cho ${a.bad} ${C}`;
       case 'disaster': return 'Phá 1 bậc nhà của người khác';
-      case 'blackout': return 'Cắt điện 1 ô của đối thủ tới khi mọi người qua Xuất phát';
+      case 'blackout': return 'Cắt điện 1 ô của đối thủ tới khi chủ đất đi đủ 1 vòng';
       default: return '';
     }
   }
@@ -877,7 +1003,7 @@
     const btns = [];
     if (st) {
       const owner = st.owner && playerById(st.owner);
-      body += `<p><b>Chủ:</b> ${owner ? who(owner) : 'Chưa có ai'}${st.mortgaged ? ' · 🏦 đang cắm sổ' : ''}${st.blackout ? ` · ⚡ <b>đang mất điện</b> (không thu tiền thuê). Còn chờ qua Xuất phát: ${(st.blackout.wait || []).map((id) => playerById(id)).filter(Boolean).map((x) => who(x)).join(', ')}` : ''}</p>`;
+      body += `<p><b>Chủ:</b> ${owner ? who(owner) : 'Chưa có ai'}${st.mortgaged ? ' · 🏦 đang cắm sổ' : ''}${st.blackout ? ` · ⚡ <b>đang mất điện</b> (không thu tiền thuê), chủ đất còn phải đi <b>${st.blackout.left ?? 40} ô</b> nữa mới có điện lại` : ''}</p>`;
       if (st.owner === me) {
         if (sq.type === 'prop') {
           // Chỉ xây được ở ô đang đứng (vừa dừng chân trong lượt của mình)

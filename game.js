@@ -8,6 +8,7 @@ const MAX_PLAYERS = 6;
 const MIN_PLAYERS = 2;
 const AUCTION_START_MS = 20000; // đấu giá kéo dài tối đa 20s nếu không ai trả giá
 const AUCTION_EXTEND_MS = 10000; // mỗi lần trả giá thì còn ít nhất 10s cho người khác
+const RAP_VOTE_MS = 30000; // thẻ Rap: sau khi lật thẻ, mọi người có 30s để chấm (không chấm = không hay)
 const MORTGAGE_INTEREST = 0.1;
 
 class GameError extends Error {}
@@ -65,8 +66,11 @@ function resetBoard(room) {
   room.dice = null;
   room.canRollAgain = false;
   room.pendingBuy = null;
+  room.pendingBuyout = null; // { idx, price }: vừa trả tiền thuê ô phố của người khác, được mua lại
   room.pendingDisaster = null;
   room.pendingKind = null; // 'disaster' (phá nhà) | 'blackout' (cắt điện)
+  room.pendingSkip = false; // thẻ Mất lượt (chọn người): đang chờ người bốc chọn ai mất lượt
+  room.rap = null; // thẻ Rap: { by, good, bad, votes: { id: true/false }, openAt, endsAt }
   room.moneySnap = null; // mốc tiền để tính khoản thay đổi cho từng dòng nhật ký
   room.auction = null;
   room.lastCard = null;
@@ -83,7 +87,7 @@ function resetBoard(room) {
 function resetPlayer(p, startMoney = GD.START_MONEY) {
   Object.assign(p, {
     pos: 0, money: startMoney, inJail: false, jailTurns: 0, jailCards: [],
-    bankrupt: false, doublesCount: 0, debtTo: null,
+    bankrupt: false, doublesCount: 0, debtTo: null, skipTurns: 0, // skipTurns: số lượt sắp tới bị bỏ qua (thẻ Mất lượt)
   });
 }
 
@@ -213,7 +217,6 @@ function collectSalary(room, p, landedOnGo) {
   addLog(room, landedOnGo && room.settings.doubleGo
     ? `🤑 ${p.name} dừng đúng Xuất phát, lĩnh lương gấp đôi ${money(amount)}! Sếp hôm nay vui.`
     : `💸 ${p.name} qua Xuất phát, nhận ${money(amount)} lương. Hết tháng nhanh thế!`);
-  updateBlackouts(room, p.id); // cán đích vòng: ô bị cắt điện bớt 1 người phải chờ
 }
 
 // Ghi lại từng chặng đi trong lượt (đi xúc xắc, thẻ bài dời tiếp, bị đưa đi tù)
@@ -223,6 +226,7 @@ function addTrail(room, p, to, mode) {
 }
 
 function moveForward(room, p, steps) {
+  walkBlackouts(room, p, steps);
   const next = p.pos + steps;
   if (next >= 40) collectSalary(room, p, next % 40 === 0);
   p.pos = next % 40;
@@ -230,6 +234,7 @@ function moveForward(room, p, steps) {
 }
 
 function moveTo(room, p, dest) {
+  walkBlackouts(room, p, (dest - p.pos + 40) % 40 || 40);
   if (dest <= p.pos) collectSalary(room, p, dest === 0); // vòng qua Xuất phát
   p.pos = dest;
   addTrail(room, p, dest, 'walk');
@@ -289,11 +294,33 @@ function chargeRent(room, p, idx, diceTotal, fixedRent) {
   }
   if (st.blackout) {
     addLog(room, `🕯️ ${sqName(idx)} đang mất điện nên ${p.name} không phải trả tiền thuê.`);
+    offerBuyout(room, p, idx); // mất điện vẫn được hỏi mua lại
     return;
   }
   const rent = fixedRent !== undefined ? fixedRent : calcRent(room, idx, diceTotal);
   pay(room, p, owner, rent);
   addLog(room, `🏠 ${p.name} trả ${owner.name} ${money(rent)} ở ${sqName(idx)}. ${pick(RENT_QUIPS)}`);
+  offerBuyout(room, p, idx);
+}
+
+// Trả thuê xong (hoặc ô đang mất điện) được hỏi mua lại cả ô: chỉ ô phố chưa lên khách sạn,
+// người đang đi lượt, không đang nợ
+function offerBuyout(room, p, idx) {
+  const price = GD.buyoutPrice(idx, room.props[idx].houses);
+  if (price !== null && current(room) === p && p.money >= 0) room.pendingBuyout = { idx: Number(idx), price };
+}
+
+// Mua lại ô phố của người khác (cả nhà trên đó), tiền trả thẳng cho chủ cũ. Nhà giữ nguyên trên đất.
+function buyout(room, p) {
+  const b = room.pendingBuyout;
+  const st = room.props[b.idx];
+  const owner = getPlayer(room, st.owner);
+  if (p.money < b.price) fail('Không đủ tiền mua lại. Cắm sổ đất khác hoặc bỏ qua.');
+  pay(room, p, owner, b.price);
+  st.owner = p.id;
+  room.pendingBuyout = null;
+  const houses = st.houses ? ` cùng ${st.houses} nhà` : '';
+  addLog(room, `🤝 ${p.name} mua lại ${sqName(b.idx)}${houses} của ${owner.name} giá ${money(b.price)}. ${pick(['Tiền tươi thóc thật!', 'Sổ đỏ sang tên trong một nốt nhạc.', 'Chủ cũ cầm tiền mà lòng nặng trĩu.', 'Có tiền mua tiên cũng được.'])}`);
 }
 
 function landOn(room, p, diceTotal) {
@@ -389,6 +416,7 @@ function applyCard(room, p, deck, cardIdx, card, diceTotal) {
       break;
     case 'back':
       p.pos = (p.pos - a.n + 40) % 40;
+      walkBlackouts(room, p, -a.n); // lùi thì phải đi bù lại mấy ô đó
       addTrail(room, p, p.pos, 'back');
       landOn(room, p, diceTotal);
       break;
@@ -436,6 +464,22 @@ function applyCard(room, p, deck, cardIdx, card, diceTotal) {
     case 'collectEach':
       for (const o of alive(room)) if (o !== p) pay(room, o, p, a.n);
       break;
+    case 'skipSelf':
+      p.skipTurns = 1; // không cộng dồn: đang mất lượt rồi thì vẫn chỉ mất 1 lượt
+      break;
+    case 'skipOther':
+      // Chờ người bốc chọn 1 người khác (chưa bị mất lượt) để bắt mất lượt tiếp theo
+      if (skipTargets(room, p).length) room.pendingSkip = true;
+      else addLog(room, `🍻 Ai cũng đang say sẵn rồi, không rủ thêm được ai. Thẻ của ${p.name} bỏ phí.`);
+      break;
+    case 'rap': {
+      // Người bốc rap cho cả bàn nghe (nói qua loa / gọi điện), những người còn lại bấm chấm: hay thì cho a.good,
+      // không hay thì cho a.bad. Hết giờ ai chưa chấm tính là không hay.
+      const openAt = Date.now() + GD.CARD_PAUSE * 1000;
+      room.rap = { by: p.id, good: a.good, bad: a.bad, votes: {}, openAt, endsAt: openAt + RAP_VOTE_MS };
+      if (!alive(room).some((o) => o !== p)) room.rap = null;
+      break;
+    }
     case 'disaster':
     case 'blackout':
       // Chờ người bốc chọn ô (nhớ bộ thẻ và kiểu thẻ: Vận may = thiên tai, Cơ hội = có người chống lưng / cắt điện)
@@ -467,30 +511,37 @@ function disasterTargets(room, p, kind = room.pendingKind || 'disaster') {
   });
 }
 
-// Cắt điện: ô mất điện cho tới khi TẤT CẢ người còn đang chơi (kể cả người cắt) chạy hết vòng bàn đang đi, tức là
-// mỗi người đều đã đi qua / dừng ở Xuất phát sau lúc cắt. st.blackout = { wait: [id người chưa cán đích] }
+// Cắt điện: ô mất điện cho tới khi CHỦ ô đó chạy hết vòng đang đi, tức là đi qua / dừng ở Xuất phát sau lúc cắt.
+// Đổi chủ (trao đổi) thì chủ mới phải qua Xuất phát. st.blackout = { by: id người cắt }
+const LAP = 40; // 1 vòng bàn = đi qua đủ 40 ô
+
 function applyBlackout(room, p, idx) {
   const st = room.props[idx];
   const owner = getPlayer(room, st.owner);
-  st.blackout = { wait: alive(room).map((x) => x.id) };
-  addLog(room, `🔌 Cắt điện! ${p.name} cắt điện ${sqName(idx)} của ${owner.name}, mọi người qua Xuất phát hết mới có điện lại.`);
+  st.blackout = { by: p.id, owner: owner.id, left: LAP };
+  addLog(room, `🔌 Cắt điện! ${p.name} cắt điện ${sqName(idx)} của ${owner.name}, ${owner.name} đi đủ 1 vòng (${LAP} ô) mới có điện lại.`);
 }
 
-// Có người qua Xuất phát (cán đích vòng đang đi) hoặc phá sản: gạch tên khỏi các ô đang mất điện;
-// không còn ai phải chờ thì ô có điện lại
-function updateBlackouts(room, passedId = null) {
-  const living = new Set(alive(room).map((x) => x.id));
+// Chủ ô mất điện đi được bao nhiêu ô thì bớt bấy nhiêu (lùi thì cộng lại); đi đủ 1 vòng (qua hết 40 ô) thì có điện.
+// Bị đưa thẳng vào tù không tính là đi. Ô đổi chủ (mua lại, trao đổi) thì chủ mới phải đi đủ 1 vòng từ đầu.
+function walkBlackouts(room, p, steps) {
+  updateBlackouts(room);
   for (const [i, st] of Object.entries(room.props)) {
+    if (!st.blackout || st.owner !== p.id) continue;
+    st.blackout.left = Math.min(LAP, st.blackout.left - steps);
+    if (st.blackout.left <= 0) {
+      delete st.blackout;
+      addLog(room, `💡 ${sqName(i)} có điện trở lại (${p.name} đã đi đủ 1 vòng).`);
+    }
+  }
+}
+
+// Ô đã về ngân hàng (chủ phá sản / bị san phẳng) thì bỏ luôn cắt điện; ô đổi chủ thì đếm lại 1 vòng cho chủ mới
+function updateBlackouts(room) {
+  for (const st of Object.values(room.props)) {
     if (!st.blackout) continue;
-    if (!st.owner) { // ô đã về ngân hàng (chủ phá sản / bị san phẳng): bỏ luôn cắt điện
-      delete st.blackout;
-      continue;
-    }
-    st.blackout.wait = st.blackout.wait.filter((id) => id !== passedId && living.has(id));
-    if (!st.blackout.wait.length) {
-      delete st.blackout;
-      addLog(room, `💡 ${sqName(i)} có điện trở lại (mọi người đã cán đích vòng).`);
-    }
+    if (!st.owner) delete st.blackout;
+    else if (st.blackout.owner !== st.owner) Object.assign(st.blackout, { owner: st.owner, left: LAP });
   }
 }
 
@@ -543,6 +594,9 @@ function bestDisasterTarget(room, p) {
 // Sau khi đi xong (và mua/đấu giá xong): còn được đổ tiếp không?
 function afterMove(room, p) {
   if (room.pendingBuy !== null) room.phase = 'buy';
+  else if (room.pendingBuyout) room.phase = 'buyout';
+  else if (room.rap) room.phase = 'rap';
+  else if (room.pendingSkip) room.phase = 'pickSkip';
   else if (room.pendingDisaster) room.phase = 'disaster';
   else room.phase = room.canRollAgain && !p.inJail ? 'roll' : 'end';
 }
@@ -610,13 +664,23 @@ function nextTurn(room) {
   if (p) p.doublesCount = 0;
   room.canRollAgain = false;
   room.pendingBuy = null;
+  room.pendingBuyout = null;
   room.landedIdx = null;
   room.landedHouses = -1;
   room.pendingDisaster = null;
   room.pendingKind = null;
+  room.rap = null;
+  room.pendingSkip = false;
   if (alive(room).length === 0) return;
   let i = room.turn;
-  do i = (i + 1) % room.players.length; while (room.players[i].bankrupt);
+  // Người bị thẻ Mất lượt thì bỏ qua (mỗi lần bỏ qua trừ 1). Chặn vòng lặp vô tận cho chắc.
+  for (let guard = 0; guard < room.players.length * 4; guard++) {
+    do i = (i + 1) % room.players.length; while (room.players[i].bankrupt);
+    const q = room.players[i];
+    if (!q.skipTurns) break;
+    q.skipTurns -= 1;
+    addLog(room, `💤 ${q.name} mất lượt này, ngồi xem người khác chơi.`, q.id);
+  }
   room.turn = i;
   room.phase = 'roll';
 }
@@ -636,10 +700,71 @@ function netWorth(room, p) {
   return worth;
 }
 
+// ---------- Thẻ Rap: cả bàn chấm điểm ----------
+
+// Thẻ Mất lượt (chọn người): bắt 1 người khác mất lượt tiếp theo của họ
+// Người có thể bị chọn: còn chơi, không phải mình, chưa đang bị mất lượt
+function skipTargets(room, p) {
+  return alive(room).filter((o) => o !== p && !o.skipTurns);
+}
+
+function applySkipOther(room, p, targetId) {
+  const t = getPlayer(room, targetId);
+  if (!t || !skipTargets(room, p).includes(t)) fail('Chọn 1 người khác đang chơi và chưa bị mất lượt.');
+  t.skipTurns = 1;
+  room.pendingSkip = false;
+  addLog(room, `🍻 ${p.name} rủ ${t.name} đi nhậu, ${t.name} say bí tỉ, mất lượt tiếp theo.`);
+}
+
+// Bot / hết giờ: bắt người giàu nhất mất lượt
+function bestSkipTarget(room, p) {
+  return skipTargets(room, p).sort((a, b) => netWorth(room, b) - netWorth(room, a))[0].id;
+}
+
+function rapVoters(room) {
+  return room.rap ? alive(room).filter((o) => o.id !== room.rap.by) : [];
+}
+
+function rapVote(room, p, good) {
+  const r = room.rap;
+  if (room.phase !== 'rap' || !r) fail('Không có ai đang rap.');
+  if (p.id === r.by) fail('Tự chấm cho mình thì không được đâu!');
+  if (p.id in r.votes) fail('Bạn chấm rồi.');
+  r.votes[p.id] = !!good;
+  const rapper = getPlayer(room, r.by);
+  addLog(room, good ? `🔥 ${p.name} thấy ${rapper.name} rap hay, cho ${money(r.good)}.` : `😐 ${p.name} thấy ${rapper.name} rap chưa tới, cho ${money(r.bad)}.`);
+  if (rapVoters(room).every((o) => o.id in r.votes)) finishRap(room);
+}
+
+// Chấm xong (hoặc hết giờ): mỗi người trả tiền cho người rap theo điểm mình chấm, rồi lượt đi tiếp
+function finishRap(room) {
+  const r = room.rap;
+  const rapper = getPlayer(room, r.by);
+  for (const o of rapVoters(room)) {
+    if (!(o.id in r.votes)) {
+      r.votes[o.id] = false;
+      addLog(room, `😶 ${o.name} không chấm, tính là chưa hay: cho ${rapper.name} ${money(r.bad)}.`);
+    }
+  }
+  let total = 0;
+  for (const o of rapVoters(room)) {
+    const n = r.votes[o.id] ? r.good : r.bad;
+    pay(room, o, rapper, n);
+    total += n;
+  }
+  const fans = Object.values(r.votes).filter(Boolean).length;
+  addLog(room, `🎤 ${rapper.name} rap xong, ${fans}/${Object.keys(r.votes).length} người khen hay, thu về ${money(total)}.`);
+  room.rap = null;
+  afterMove(room, rapper);
+}
+
 function finishGame(room, winner, reason) {
   room.phase = 'over';
   room.winnerId = winner.id;
   room.pendingBuy = null;
+  room.pendingBuyout = null;
+  room.rap = null;
+  room.pendingSkip = false;
   room.auction = null;
   room.turnDeadline = null;
   room.ranking = room.players
@@ -711,7 +836,7 @@ function declareBankrupt(room, p) {
     if (!room.auction.passed.includes(p.id)) room.auction.passed.push(p.id);
   }
   addLog(room, `💀 ${p.name} phá sản! Tài sản về tay ${heir ? heir.name : 'ngân hàng'}. Thôi về quê nuôi cá trồng rau.`);
-  updateBlackouts(room); // người phá sản không còn phải chờ cán đích cho các ô bị cắt điện
+  updateBlackouts(room); // đất của người phá sản về ngân hàng thì bỏ cắt điện
   if (checkRailWin(room) || checkWinner(room)) return;
   if (current(room) === p) {
     room.auction = null;
@@ -737,7 +862,7 @@ function canBuildHere(room, p, idx) {
   return p.pos === Number(idx) && room.landedIdx === Number(idx) && room.landedHouses >= 0;
 }
 
-function build(room, p, idx) {
+function build(room, p, idx, to) {
   const { st, sq } = ownedProp(room, p, idx);
   if (current(room) !== p || !['roll', 'end'].includes(room.phase)) fail('Chỉ xây được trong lượt của mình.');
   if (sq.type !== 'prop') fail('Ga tàu với điện nước thì không xây nhà được.');
@@ -751,21 +876,27 @@ function build(room, p, idx) {
   const group = groupIndexes(sq.group).map((i) => room.props[i]);
   if (group.some((g) => g.mortgaged)) fail('Có đất trong khu đang cắm sổ, chuộc về trước đã.');
   if (st.houses >= 5) fail('Lên khách sạn rồi, xây nữa là thành chung cư mini đấy!');
-  const cost = GROUPS[sq.group].houseCost;
+  // to: xây một lần lên tới bao nhiêu nhà (bảng gợi ý xây: nhà 1–4). Không có thì xây thêm 1.
+  // Khách sạn luôn xây riêng (chỉ từ 4 nhà lên).
+  const target = to === undefined ? st.houses + 1 : Number(to);
+  if (!Number.isInteger(target) || target <= st.houses || target > 5 || (target === 5 && st.houses !== 4)) fail('Số nhà muốn xây không hợp lệ.');
+  const count = target - st.houses;
+  const cost = GROUPS[sq.group].houseCost * count;
   if (p.money < cost) fail('Không đủ tiền xây.');
-  if (st.houses === 4) {
+  if (target === 5) {
     if (room.bank.hotels < 1) fail('Ngân hàng hết khách sạn rồi! Đợi người khác bán lại.');
     room.bank.hotels -= 1;
     room.bank.houses += 4;
   } else {
-    if (room.bank.houses < 1) fail('Ngân hàng hết nhà rồi! Đợi người khác bán lại.');
-    room.bank.houses -= 1;
+    if (room.bank.houses < count) fail(room.bank.houses ? `Ngân hàng chỉ còn ${room.bank.houses} nhà.` : 'Ngân hàng hết nhà rồi! Đợi người khác bán lại.');
+    room.bank.houses -= count;
   }
   p.money -= cost;
-  st.houses += 1;
-  addLog(room, st.houses === 5
+  st.houses = target;
+  addLog(room, target === 5
     ? `🏨 ${p.name} lên khách sạn ở ${sq.name}! Homestay view phố, khách Tây xếp hàng.`
-    : `🏗️ ${p.name} xây nhà thứ ${st.houses} ở ${sq.name}. Hàng xóm kêu ồn.`);
+    : count > 1 ? `🏗️ ${p.name} xây một lèo lên ${target} nhà ở ${sq.name} (thêm ${count} nhà, ${money(cost)}). Hàng xóm kêu ồn.`
+    : `🏗️ ${p.name} xây nhà thứ ${target} ở ${sq.name}. Hàng xóm kêu ồn.`);
 }
 
 function sellHouse(room, p, idx) {
@@ -853,6 +984,7 @@ function validateTrade(room, t) {
 }
 
 function proposeTrade(room, p, msg) {
+  if (!room.settings.trade) fail('Phòng này không cho trao đổi đất.');
   const t = {
     id: randomId(6),
     from: p.id,
@@ -1039,6 +1171,24 @@ function handleAction(room, playerId, msg, now = Date.now()) {
       requireTurn(room, p, 'buy');
       declineBuy(room, p, now);
       break;
+    case 'buyout':
+      requireTurn(room, p, 'buyout');
+      buyout(room, p);
+      afterMove(room, p);
+      break;
+    case 'skipBuyout':
+      requireTurn(room, p, 'buyout');
+      room.pendingBuyout = null;
+      afterMove(room, p);
+      break;
+    case 'pickSkip':
+      requireTurn(room, p, 'pickSkip');
+      applySkipOther(room, p, msg.target);
+      afterMove(room, p);
+      break;
+    case 'rapVote':
+      rapVote(room, p, msg.good);
+      break;
     case 'bid':
       bid(room, p, msg.amount, now);
       if (auctionDone(room, now)) finishAuction(room);
@@ -1076,7 +1226,7 @@ function handleAction(room, playerId, msg, now = Date.now()) {
       applyDisaster(room, p, msg.idx);
       afterMove(room, p);
       break;
-    case 'build': build(room, p, msg.idx); break;
+    case 'build': build(room, p, msg.idx, msg.to); break;
     case 'sell': sellHouse(room, p, msg.idx); break;
     case 'mortgage': mortgage(room, p, msg.idx); break;
     case 'unmortgage': unmortgage(room, p, msg.idx); break;
@@ -1109,7 +1259,7 @@ function handleAction(room, playerId, msg, now = Date.now()) {
 
 // ---------- Đồng hồ: hết giờ lượt, hết giờ đấu giá, hết giờ ván ----------
 
-const TIMED_PHASES = ['roll', 'buy', 'disaster', 'end']; // các giai đoạn có đồng hồ đếm ngược lượt
+const TIMED_PHASES = ['roll', 'buy', 'buyout', 'disaster', 'pickSkip', 'end']; // các giai đoạn có đồng hồ đếm ngược lượt
 
 // Mỗi khi lượt/giai đoạn thay đổi thì đặt lại đồng hồ đếm ngược của lượt
 function touchTurn(room, now) {
@@ -1135,8 +1285,14 @@ function autoPlay(room, now) {
       doRoll(room, p);
     } else if (room.phase === 'buy') {
       declineBuy(room, p, now);
+    } else if (room.phase === 'buyout') {
+      room.pendingBuyout = null;
+      afterMove(room, p);
     } else if (room.phase === 'disaster') {
       applyDisaster(room, p, bestDisasterTarget(room, p));
+      afterMove(room, p);
+    } else if (room.phase === 'pickSkip') {
+      applySkipOther(room, p, bestSkipTarget(room, p));
       afterMove(room, p);
     } else if (room.phase === 'end') {
       nextTurn(room);
@@ -1153,6 +1309,10 @@ function tick(room, now = Date.now()) {
   let changed = false;
   if (room.phase === 'auction' && auctionDone(room, now)) {
     finishAuction(room);
+    changed = true;
+  }
+  if (room.phase === 'rap' && room.rap && now >= room.rap.endsAt) {
+    finishRap(room);
     changed = true;
   }
   if (room.gameEndsAt && now >= room.gameEndsAt && room.phase !== 'auction') {
@@ -1188,6 +1348,8 @@ function publicState(room, now = Date.now()) {
     pendingKind: room.pendingKind || null,
     disasterTargets: room.phase === 'disaster' && current(room) ? disasterTargets(room, current(room)) : [],
     pendingBuy: room.pendingBuy,
+    pendingBuyout: room.pendingBuyout || null,
+    rap: room.rap || null,
     auction: room.auction,
     props: room.props,
     bank: room.bank,
@@ -1204,7 +1366,7 @@ function publicState(room, now = Date.now()) {
     players: room.players.map((p) => ({
       id: p.id, name: p.name, color: p.color, shape: p.shape, connected: p.connected, isBot: !!p.isBot,
       pos: p.pos, money: p.money, inJail: p.inJail, jailTurns: p.jailTurns,
-      jailCards: p.jailCards.length, bankrupt: p.bankrupt,
+      jailCards: p.jailCards.length, bankrupt: p.bankrupt, skipTurns: p.skipTurns || 0,
       worth: inGame(room) || room.phase === 'over' ? (p.bankrupt ? 0 : netWorth(room, p)) : null,
     })),
   };
@@ -1212,5 +1374,5 @@ function publicState(room, now = Date.now()) {
 
 module.exports = {
   GameError, NAME_MAX, newRoom, addPlayer, addBot, removePlayer, handleAction, publicState, tick, randomId, calcRent, netWorth,
-  MAX_PLAYERS, AUCTION_START_MS, AUCTION_EXTEND_MS, bestDisasterTarget,
+  MAX_PLAYERS, AUCTION_START_MS, AUCTION_EXTEND_MS, bestDisasterTarget, bestSkipTarget,
 };

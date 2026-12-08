@@ -896,23 +896,21 @@ function init() {
     }
   }
 
-  // Quân cờ: hình nộm đơn giản (đế, thân, cổ, đầu) theo màu người chơi, tên treo trên đầu
-  const tokenGeo = {
-    base: new THREE.CylinderGeometry(0.19, 0.23, 0.07, 28),
-    body: new THREE.CylinderGeometry(0.075, 0.15, 0.34, 24),
-    collar: new THREE.CylinderGeometry(0.11, 0.11, 0.035, 24),
-    head: new THREE.SphereGeometry(0.115, 24, 16),
-  };
+  // Quân cờ: nhân vật theo hình dáng người chơi chọn (FIGURES), màu người chơi, tên treo trên đầu
   const tokens = new Map();
   const LABEL_H = 0.22; // chiều cao bảng tên (đơn vị 3D)
 
   // Bảng tên: nền trắng, viền màu người chơi, chữ đậm. Đang ở tù thì nền xám và có ổ khoá.
-  function nameTexture(name, color, jailed) {
+  // Bị thẻ mất lượt thì thêm "ZZZ" xanh ở cuối.
+  const ZZZ = ' ZZZ';
+  function nameTexture(name, color, jailed, sleeping) {
     const text = jailed ? `🔒 ${name}` : name;
     const h = 72;
     const probe = makeCanvas(8, 8).getContext('2d');
     probe.font = `800 44px ${FONT}`;
-    const w = Math.ceil(probe.measureText(text).width) + 40;
+    const nameW = Math.ceil(probe.measureText(text).width);
+    const zzzW = sleeping ? Math.ceil(probe.measureText(ZZZ).width) : 0;
+    const w = nameW + zzzW + 40;
     const c = makeCanvas(w, h);
     const ctx = c.getContext('2d');
     ctx.fillStyle = jailed ? '#d9d4cc' : '#fffdf8';
@@ -924,18 +922,23 @@ function init() {
     ctx.stroke();
     ctx.font = `800 44px ${FONT}`;
     ctx.fillStyle = INK;
-    ctx.textAlign = 'center';
+    ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, w / 2, h / 2 + 2);
+    ctx.fillText(text, 20, h / 2 + 2);
+    if (sleeping) {
+      ctx.fillStyle = '#2f6fd6';
+      ctx.fillText(ZZZ, 20 + nameW, h / 2 + 2);
+    }
     const tex = makeTexture(c);
     tex.userData = { aspect: w / h };
     return tex;
   }
   function setLabel(tok, p) {
-    const key = `${p.name}|${p.color}|${p.inJail}|${fontsKey}`;
+    const sleeping = (p.skipTurns || 0) > 0;
+    const key = `${p.name}|${p.color}|${p.inJail}|${sleeping}|${fontsKey}`;
     if (tok.labelKey === key) return;
     tok.labelKey = key;
-    const tex = nameTexture(p.name, p.color, p.inJail);
+    const tex = nameTexture(p.name, p.color, p.inJail, sleeping);
     if (tok.label.material.map) tok.label.material.map.dispose();
     tok.label.material.map = tex;
     tok.label.material.needsUpdate = true;
@@ -948,6 +951,8 @@ function init() {
   const figBlack = new THREE.MeshLambertMaterial({ color: 0x1f1b18 });
   const figOrange = new THREE.MeshLambertMaterial({ color: 0xf39c12 });
   const figPink = new THREE.MeshLambertMaterial({ color: 0xf28fa6 });
+  const figSkin = new THREE.MeshLambertMaterial({ color: 0x9ccc65 }); // da rùa xanh lá nhạt
+  const figCream = new THREE.MeshLambertMaterial({ color: 0xf3e2b3 }); // viền mai rùa
   function fig(parent, geo, material, x, y, z) {
     const m = new THREE.Mesh(geo, material);
     m.position.set(x, y, z);
@@ -968,11 +973,6 @@ function init() {
     m.rotation.z = Math.PI;
   }
   const FIGURES = {
-    // Hình nộm: đế, thân, cổ, đầu
-    pawn(g, body) {
-      [['base', 0.035], ['body', 0.24], ['collar', 0.42], ['head', 0.55]].forEach(([k, y]) => fig(g, tokenGeo[k], body, 0, y, 0));
-      return 0.67;
-    },
     // Thỏ: ngồi, thân + đầu màu người chơi, bụng và mõm trắng, 2 tai dài dựng đứng (lòng tai hồng),
     // mũi hồng, đuôi bông trắng, 2 bàn chân trắng
     rabbit(g, body) {
@@ -1056,6 +1056,49 @@ function init() {
       }
       return 0.45;
     },
+    // Rùa (Hồ Gươm): mai tròn khum màu người chơi có các mảng vảy nổi, viền mai màu kem, đầu xanh lá thò ra phía
+    // trước, mắt to + miệng cười, 4 chân ngắn và đuôi nhỏ
+    turtle(g, body) {
+      const shell = fig(g, new THREE.SphereGeometry(0.2, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), body, 0, 0.07, -0.02);
+      shell.scale.set(1, 0.95, 1.1);
+      const rim = fig(g, new THREE.TorusGeometry(0.2, 0.03, 8, 28), figCream, 0, 0.075, -0.02);
+      rim.rotation.x = Math.PI / 2;
+      rim.scale.set(1, 1.1, 1);
+      fig(g, new THREE.SphereGeometry(0.06, 12, 10), body, 0, 0.255, -0.02).scale.y = 0.5; // vảy giữa
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2;
+        const sc = fig(g, new THREE.SphereGeometry(0.05, 10, 8), body, Math.sin(a) * 0.12, 0.2, -0.02 + Math.cos(a) * 0.13);
+        sc.scale.y = 0.5;
+      }
+      for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) { // 4 chân
+        const leg = fig(g, new THREE.SphereGeometry(0.055, 12, 10), figSkin, sx * 0.16, 0.04, -0.02 + sz * 0.15);
+        leg.scale.set(1, 0.6, 1.2);
+      }
+      const neck = fig(g, new THREE.CapsuleGeometry(0.05, 0.08, 6, 12), figSkin, 0, 0.17, 0.2);
+      neck.rotation.x = 0.9;
+      fig(g, new THREE.SphereGeometry(0.095, 18, 14), figSkin, 0, 0.26, 0.26); // đầu
+      figEyes(g, 0.295, 0.34, 0.04, 0.03);
+      figSmile(g, 0.235, 0.35, 0.03);
+      const tail = fig(g, new THREE.ConeGeometry(0.03, 0.08, 8), figSkin, 0, 0.06, -0.27);
+      tail.rotation.x = -Math.PI / 2;
+      return 0.38;
+    },
+    // Cậu nhỏ (cách điệu kiểu hoạt hình): 2 "bi" tròn ở chân, thân trụ đứng, đầu tròn to hơn thân một chút
+    // màu hồng, mắt và miệng cười trên đầu
+    willy(g, body) {
+      for (const sx of [-1, 1]) {
+        const ball = fig(g, new THREE.SphereGeometry(0.085, 18, 14), body, sx * 0.075, 0.085, 0);
+        ball.scale.set(1, 0.95, 0.95);
+      }
+      fig(g, new THREE.CapsuleGeometry(0.075, 0.24, 8, 18), body, 0, 0.27, 0.01); // thân
+      const head = fig(g, new THREE.SphereGeometry(0.095, 20, 16), figPink, 0, 0.47, 0.01); // đầu
+      head.scale.set(1, 0.85, 1);
+      const rim = fig(g, new THREE.TorusGeometry(0.08, 0.018, 8, 22), figPink, 0, 0.43, 0.01); // vành đầu
+      rim.rotation.x = Math.PI / 2;
+      figEyes(g, 0.485, 0.085, 0.035, 0.026);
+      figSmile(g, 0.44, 0.09, 0.028);
+      return 0.58;
+    },
   };
 
   // Nhân vật ngửa ra sau 20° (quanh chân) để mặt hướng lên phía người chơi đang nhìn từ trên xuống
@@ -1067,7 +1110,7 @@ function init() {
     figure.rotation.x = FIGURE_TILT;
     group.add(figure);
     const mat = new THREE.MeshLambertMaterial({ color: p.color });
-    const top = (FIGURES[p.shape] || FIGURES.pawn)(figure, mat);
+    const top = (FIGURES[p.shape] || FIGURES.rabbit)(figure, mat);
     // Tên luôn nổi trên cùng (không bị mô hình góc hay quân khác che) và luôn quay về camera
     const label = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true }));
     label.center.set(0.5, 0);

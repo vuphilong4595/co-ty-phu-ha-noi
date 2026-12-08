@@ -65,23 +65,33 @@ Railway và Fly.io làm tương tự. Lưu ý gói miễn phí của Render sẽ
 - Mỗi người bắt đầu với 1.500 củ, đi qua Xuất phát nhận 200 củ.
 - Dừng ở đất chưa có chủ thì được mua. Không mua thì đất vẫn để trống (bật tuỳ chọn đấu giá thì đất được **đấu giá** cho cả bàn, kể cả người vừa từ chối).
 - Dừng ở đất người khác thì trả tiền thuê.
+- **Mua lại đất:** dừng ở ô phố của người khác, trả tiền thuê xong được mua đứt ô đó (cả nhà trên đất), tiền trả thẳng
+  cho chủ. Giá = giá đất + giá nhà đã xây, cộng thêm: đất trống 20%, 1 nhà 40%, 2 nhà 70%, 3 nhà 100%, 4 nhà 150%.
+  Ô đang mất điện không phải trả thuê nhưng vẫn mua lại được. Không mua lại được khách sạn, ga, điện nước, ô đang cắm sổ.
 - Gom đủ một khu màu thì tiền thuê đất trống gấp đôi và được xây nhà. Chỉ xây ở ô mình vừa dừng chân trong lượt:
   lần đầu đứng vào ô trống chỉ được mua; lần sau đứng vào thì xây thoải mái tới 4 nhà; khách sạn phải đợi lần đứng vào
   sau nữa. Không cần xây đều các ô trong khu.
 - Ngân hàng chỉ có 32 nhà và 12 khách sạn. Hết thì phải đợi người khác bán lại.
 - Cắm sổ được nửa giá đất, chuộc lại mất thêm 10% lãi. Nhận đất đang cắm sổ (trao đổi, phá sản) phải nộp ngay 10% lãi.
-- Bộ thẻ Vận may và Cơ hội mỗi bộ 17 lá: 16 lá như bản chuẩn, thêm 1 lá tấn công (🌪️ Thiên tai / 🕴️ Có người chống
+- Bộ thẻ Vận may và Cơ hội: 16 lá như bản chuẩn, thêm nhiều lá cho tiền và 1 lá tấn công (🌪️ Thiên tai / 🕴️ Có người chống
   lưng). Người bốc chọn 1 ô đất của người khác để phá 1 bậc nhà; đất trống hoặc 1 nhà thì bị san phẳng và chủ mất
   luôn đất. Không phá được khách sạn, ga, điện nước.
 - Bộ Cơ hội còn có thẻ **🔌 Cắt điện**: chọn 1 ô bất kỳ của đối thủ (kể cả khách sạn, ga, điện nước). Ô đó tối lại,
-  ghi "Mất điện", không thu được tiền thuê cho tới khi tất cả người còn chơi đều chạy hết vòng đang đi (qua Xuất phát).
+  ghi "Mất điện", không thu được tiền thuê cho tới khi chủ đất đi đủ 1 vòng bàn cờ (40 ô) kể từ lúc bị cắt. Lùi thì phải đi bù,
+  bị đưa thẳng vào tù không tính là đi, ô đổi chủ thì chủ mới đi lại từ đầu.
+- Bộ Cơ hội có thẻ **🎤 Giờ rap**: người bốc rap cho cả bàn nghe, mỗi người còn lại bấm chấm: hay thì cho 30 củ,
+  chưa hay cho 20 củ. Sau 30 giây ai chưa chấm tính là chưa hay.
+- Bộ Cơ hội có thẻ **💤 Ngủ quên** (bạn mất lượt tiếp theo) và **🍻 Rủ đi nhậu** (chọn 1 người khác, người đó mất lượt
+  tiếp theo).
 - Ga tàu: càng nhiều ga tiền vé càng cao. Điện lực và Nước sạch: tiền thuê = xúc xắc × 4 (có cả hai thì × 10).
 - Đổ đôi được đổ tiếp, đổ đôi 3 lần liền thì phải "Đi tù".
 - Đang ở tù: đổ cầu đôi, nộp phạt 50 củ hoặc dùng thẻ "người quen". Sau 3 lượt bắt buộc nộp phạt.
 - Nợ tiền thì phải bán nhà hoặc cắm sổ đỏ. Không đủ thì phá sản, tài sản về tay chủ nợ.
 - Người cuối cùng còn trụ lại là Tỷ Phú Hà Nội. Luật nhà (mặc định bật): ai gom đủ 4 nhà ga là thắng ngay.
+- Đứng vào ô phố của mình mà được xây thì bảng gợi ý hiện ngay các mức 1–4 nhà (hoặc khách sạn), kèm chi phí và tiền thuê
+  tăng thêm; bấm một nút là xây một lèo lên mức đó.
 - Bấm vào bất kỳ ô đất nào để xem chi tiết, xây nhà, cắm sổ hoặc chuộc sổ.
-- Nút 🤝 Trao đổi để gạ kèo đổi đất và tiền với người khác.
+- Nút 🤝 Trao đổi để gạ kèo đổi đất và tiền với người khác (mặc định ẩn, chủ phòng bật trong phòng chờ).
 - Ai mất kết nối thì người khác có thể bấm "Bỏ qua lượt" để ván không bị treo.
 - Nút 📖 Luật chơi trong game hiển thị đầy đủ luật của ván đang chơi.
 
@@ -91,6 +101,7 @@ Railway và Fly.io làm tương tự. Lưu ý gói miễn phí của Render sẽ
 |---|---|---|
 | Tiền khởi nghiệp | 1.500 củ | 1.000 / 2.000 / 2.500 |
 | Đấu giá khi không ai mua | Tắt | Bật lên là luật chuẩn: đất không ai mua được đem ra đấu giá |
+| Cho trao đổi đất | Tắt | Bật lên thì có nút 🤝 Trao đổi để gạ kèo đổi đất và tiền |
 | Gom đủ 4 nhà ga thì thắng | Bật | Luật nhà: sở hữu cả 4 ga (kể cả ga đang cắm sổ) là thắng ngay |
 | Hũ tiền Trà đá | Tắt | Luật nhà phổ biến nhất: thuế, phạt dồn vào hũ, dừng ở Trà đá vỉa hè thì ẵm |
 | Dừng đúng Xuất phát nhận gấp đôi | Tắt | Luật nhà: 400 củ |
@@ -112,7 +123,7 @@ Railway và Fly.io làm tương tự. Lưu ý gói miễn phí của Render sẽ
 | `public/game-data.js` | Bàn cờ, thẻ Vận may và Cơ hội. Muốn đổi tên phố hay câu đùa thì sửa ở đây |
 | `public/client.js` | Giao diện trong trình duyệt |
 | `public/img/` → `public/assets/` | Hình gốc tạo bằng Gemini (`PROMPT_HINH.md`) → hình đã tách nền, nén WebP. Đổi hình thì chép đè vào `public/img/` rồi chạy `python tools/xu_ly_hinh.py` |
-| `public/board3d.js` | Bàn cờ 3D (three.js): ô nổi, nhà, hình nộm người chơi (màu riêng, tên trên đầu), mô hình 4 góc, xúc xắc lăn. Nút 🗺️/🧊 trên bảng bên phải để đổi 2D ↔ 3D |
+| `public/board3d.js` | Bàn cờ 3D (three.js): ô nổi, nhà, nhân vật người chơi (thỏ, corgi, cánh cụt, rùa…, màu riêng, tên trên đầu), mô hình 4 góc, xúc xắc lăn. Nút 🗺️/🧊 trên bảng bên phải để đổi 2D ↔ 3D |
 | `public/style.css` | Giao diện |
 | `demo.js`, `public/demo-test.html` | Phòng demo dựng sẵn tình huống để thử tính năng |
 | `test/smoke.js` | Bot tự chơi để kiểm tra luật |
