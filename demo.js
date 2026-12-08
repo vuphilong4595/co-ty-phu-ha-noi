@@ -6,6 +6,7 @@ const GD = require('./public/game-data');
 
 const CHANCE_CYCLO = GD.CHANCE.findIndex((c) => c.a.t === 'cyclo');
 const CHEST_RAP = GD.CHEST.findIndex((c) => c.a.t === 'rap');
+const CHEST_BLACKOUT = GD.CHEST.findIndex((c) => c.a.t === 'blackout');
 const CHEST_SKIP_SELF = GD.CHEST.findIndex((c) => c.a.t === 'skipSelf');
 const CHEST_SKIP_OTHER = GD.CHEST.findIndex((c) => c.a.t === 'skipOther');
 
@@ -42,6 +43,16 @@ const SCENARIOS = {
     setup: ({ room, me }) => {
       me.pos = 13;
       room.rigDice = [[3, 4]];
+    },
+  },
+  catdien: {
+    title: '🔌 Cơ hội: Cắt điện (5 lần đổ)',
+    note: 'Bấm Đổ xúc xắc → tới Cơ hội, bốc thẻ Cắt điện → bấm 1 ô của Bot Tèo. Ô ghi "⚡ MẤT ĐIỆN · 5", mỗi lần Bot đổ xúc xắc bớt 1, hết 5 lần thì có điện.',
+    setup: ({ room, me, bot }) => {
+      me.pos = 10;
+      room.rigDice = [[3, 4]];
+      topCard(room, 'chest', CHEST_BLACKOUT);
+      own(room, bot, [[16, 0], [18, 2], [19, 5], [21, 3], [25, 0], [28, 0]]);
     },
   },
   matluot: {

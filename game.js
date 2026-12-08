@@ -228,17 +228,14 @@ function addTrail(room, p, to, mode) {
 }
 
 function moveForward(room, p, steps) {
-  walkBlackouts(room, p, steps);
   const next = p.pos + steps;
   if (next >= 40) collectSalary(room, p, next % 40 === 0);
   p.pos = next % 40;
   addTrail(room, p, p.pos, 'walk');
 }
 
-// salary: qua Xuất phát có nhận lương không (xe ôm thì không); lap: có tính vào vòng của ô bị cắt điện không
-// (xích lô / xe ôm thì không)
-function moveTo(room, p, dest, { salary = true, lap = true } = {}) {
-  if (lap) walkBlackouts(room, p, (dest - p.pos + 40) % 40 || 40);
+// salary: qua Xuất phát có nhận lương không (xe ôm thì không)
+function moveTo(room, p, dest, { salary = true } = {}) {
   if (salary && dest <= p.pos) collectSalary(room, p, dest === 0); // vòng qua Xuất phát
   p.pos = dest;
   addTrail(room, p, dest, 'walk');
@@ -325,6 +322,7 @@ function buyout(room, p) {
   room.pendingBuyout = null;
   const houses = st.houses ? ` cùng ${st.houses} nhà` : '';
   addLog(room, `🤝 ${p.name} mua lại ${sqName(b.idx)}${houses} của ${owner.name} giá ${money(b.price)}. ${pick(['Tiền tươi thóc thật!', 'Sổ đỏ sang tên trong một nốt nhạc.', 'Chủ cũ cầm tiền mà lòng nặng trĩu.', 'Có tiền mua tiên cũng được.'])}`);
+  updateBlackouts(room); // đổi chủ: có điện lại luôn
 }
 
 function landOn(room, p, diceTotal) {
@@ -424,7 +422,6 @@ function applyCard(room, p, deck, cardIdx, card, diceTotal) {
       break;
     case 'back':
       p.pos = (p.pos - a.n + 40) % 40;
-      walkBlackouts(room, p, -a.n); // lùi thì phải đi bù lại mấy ô đó
       addTrail(room, p, p.pos, 'back');
       landOn(room, p, diceTotal);
       break;
@@ -523,37 +520,40 @@ function disasterTargets(room, p, kind = room.pendingKind || 'disaster') {
   });
 }
 
-// Cắt điện: ô mất điện cho tới khi CHỦ ô đó chạy hết vòng đang đi, tức là đi qua / dừng ở Xuất phát sau lúc cắt.
-// Đổi chủ (trao đổi) thì chủ mới phải qua Xuất phát. st.blackout = { by: id người cắt }
-const LAP = 40; // 1 vòng bàn = đi qua đủ 40 ô
+// Cắt điện: ô mất điện cho tới khi CHỦ ô đó bấm đổ xúc xắc đủ BLACKOUT_ROLLS lần (mọi lần đổ đều tính: đổ đôi
+// được đổ thêm, đổ cầu đôi trong tù). Ô đổi chủ (mua lại, trao đổi, phá sản) thì có điện lại luôn.
+// st.blackout = { by: id người cắt, owner: id chủ lúc bị cắt, left: số lần đổ còn lại }
+const BLACKOUT_ROLLS = 5;
 
 function applyBlackout(room, p, idx) {
   const st = room.props[idx];
   const owner = getPlayer(room, st.owner);
-  st.blackout = { by: p.id, owner: owner.id, left: LAP };
-  addLog(room, `🔌 Cắt điện! ${p.name} cắt điện ${sqName(idx)} của ${owner.name}, ${owner.name} đi đủ 1 vòng (${LAP} ô) mới có điện lại.`);
+  st.blackout = { by: p.id, owner: owner.id, left: BLACKOUT_ROLLS };
+  addLog(room, `🔌 Cắt điện! ${p.name} cắt điện ${sqName(idx)} của ${owner.name}, ${owner.name} đổ xúc xắc ${BLACKOUT_ROLLS} lần nữa mới có điện lại.`);
 }
 
-// Chủ ô mất điện đi được bao nhiêu ô thì bớt bấy nhiêu (lùi thì cộng lại); đi đủ 1 vòng (qua hết 40 ô) thì có điện.
-// Bị đưa thẳng vào tù không tính là đi. Ô đổi chủ (mua lại, trao đổi) thì chủ mới phải đi đủ 1 vòng từ đầu.
-function walkBlackouts(room, p, steps) {
+// Chủ ô mất điện vừa bấm đổ xúc xắc: bớt 1 lần, hết thì có điện
+function rollBlackouts(room, p) {
   updateBlackouts(room);
   for (const [i, st] of Object.entries(room.props)) {
     if (!st.blackout || st.owner !== p.id) continue;
-    st.blackout.left = Math.min(LAP, st.blackout.left - steps);
+    st.blackout.left -= 1;
     if (st.blackout.left <= 0) {
       delete st.blackout;
-      addLog(room, `💡 ${sqName(i)} có điện trở lại (${p.name} đã đi đủ 1 vòng).`);
+      addLog(room, `💡 ${sqName(i)} có điện trở lại (${p.name} đã đổ đủ ${BLACKOUT_ROLLS} lần).`);
     }
   }
 }
 
-// Ô đã về ngân hàng (chủ phá sản / bị san phẳng) thì bỏ luôn cắt điện; ô đổi chủ thì đếm lại 1 vòng cho chủ mới
+// Ô về ngân hàng (chủ phá sản / bị san phẳng) hoặc đổi chủ (mua lại, trao đổi) thì có điện lại luôn
 function updateBlackouts(room) {
-  for (const st of Object.values(room.props)) {
+  for (const [i, st] of Object.entries(room.props)) {
     if (!st.blackout) continue;
     if (!st.owner) delete st.blackout;
-    else if (st.blackout.owner !== st.owner) Object.assign(st.blackout, { owner: st.owner, left: LAP });
+    else if (st.blackout.owner !== st.owner) {
+      delete st.blackout;
+      addLog(room, `💡 ${sqName(i)} đổi chủ nên có điện trở lại.`);
+    }
   }
 }
 
@@ -733,8 +733,8 @@ function applyCycloMove(room, p, idx) {
   addLog(room, via === 'xeom'
     ? `🛵 ${p.name} vẫy xe ôm, bác tài phóng một mạch tới ${sqName(idx)}.`
     : `🛺 ${p.name} lên xích lô dạo phố, bác tài đạp tới ${sqName(idx)}.`);
-  // Xích lô (thẻ miễn phí) qua Xuất phát vẫn nhận lương; xe ôm (trả tiền) thì không. Cả hai không tính vòng cắt điện.
-  moveTo(room, p, idx, { salary: via !== 'xeom', lap: false });
+  // Xích lô (thẻ miễn phí) qua Xuất phát vẫn nhận lương; xe ôm (trả tiền) thì không.
+  moveTo(room, p, idx, { salary: via !== 'xeom' });
   landOn(room, p, room.dice ? room.dice[0] + room.dice[1] : 7);
 }
 // Bot / hết giờ: tới đất trống mua được (đắt nhất), không có thì về Xuất phát lĩnh lương
@@ -1080,6 +1080,7 @@ function doRoll(room, p) {
   // Phòng demo (demo.js) có thể đặt sẵn kết quả xúc xắc cho vài lần đổ đầu
   const [d1, d2] = room.rigDice && room.rigDice.length ? room.rigDice.shift() : rollDice();
   room.dice = [d1, d2];
+  rollBlackouts(room, p); // mỗi lần chủ đất đổ xúc xắc (kể cả trong tù, đổ đôi) bớt 1 lần chờ có điện
   room.moveSeq += 1;
   room.moveTrail = { id: p.id, seq: room.moveSeq, stops: [] };
   room.lastCard = null;
@@ -1303,6 +1304,7 @@ function handleAction(room, playerId, msg, now = Date.now()) {
     case 'tradePropose': proposeTrade(room, p, msg); break;
     case 'tradeRespond':
       respondTrade(room, p, String(msg.tradeId), !!msg.accept);
+      updateBlackouts(room); // đất đổi chủ: có điện lại luôn
       checkRailWin(room);
       break;
     case 'tradeCancel': cancelTrade(room, p, String(msg.tradeId)); break;

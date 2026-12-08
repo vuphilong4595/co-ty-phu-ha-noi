@@ -45,7 +45,7 @@ function check(room) {
   assert(['roll', 'buy', 'buyout', 'auction', 'disaster', 'pickSkip', 'xeomAsk', 'pickMove', 'rap', 'end', 'over'].includes(room.phase), `Phase lỗi ${room.phase}`);
   if (room.phase === 'rap') assert(room.rap, 'Đang chấm rap mà không có ai rap');
   if (room.phase === 'buyout') assert(room.pendingBuyout && room.props[room.pendingBuyout.idx].owner !== room.players[room.turn].id, 'Mua lại đất của chính mình');
-  for (const st of Object.values(room.props)) if (st.blackout) assert(st.owner && st.blackout.left > 0 && st.blackout.left <= 40, 'Cắt điện lỗi');
+  for (const st of Object.values(room.props)) if (st.blackout) assert(st.owner && st.blackout.left > 0 && st.blackout.left <= 5 && st.blackout.owner === st.owner, 'Cắt điện lỗi');
   for (const p of room.players) assert(!p.skipTurns || p.skipTurns === 1, 'Mất lượt cộng dồn');
   if (room.phase === 'auction') assert(room.auction, 'Đang đấu giá mà không có phiên');
   if (room.phase !== 'over') assert(!room.players[room.turn].bankrupt, 'Lượt rơi vào người đã phá sản');

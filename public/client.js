@@ -266,7 +266,8 @@
       const owner = st.owner && playerById(st.owner);
       el.classList.toggle('owned', !!owner);
       el.classList.toggle('mortgaged', st.mortgaged);
-      el.classList.toggle('blackout', !!st.blackout); // bị thẻ Cắt điện: ô tối, chữ "Mất điện"
+      el.classList.toggle('blackout', !!st.blackout); // bị thẻ Cắt điện: ô tối, chữ "Mất điện" + số lần đổ còn lại
+      if (st.blackout) el.dataset.blackout = `⚡ Mất điện · ${st.blackout.left}`; else delete el.dataset.blackout;
       el.style.setProperty('--own', owner ? owner.color : 'transparent');
       el.querySelector('.hs').textContent = st.houses === 5 ? '🏨' : '🏠'.repeat(st.houses);
       // Có chủ: hiện tiền thuê hiện tại thay cho giá mua
@@ -479,7 +480,7 @@
         // Chọn bằng cách bấm thẳng vào ô trên bàn: ô không phá được bị làm mờ, ô phá được sáng và nhấp nhô
         status = state.pendingKind === 'blackout'
           ? '🔌 Cắt điện! Bấm vào 1 ô <b>sáng</b> trên bàn để cắt điện.'
-            + '<div class="hint">Ô mất điện không thu được tiền thuê cho tới khi chủ đất đi đủ 1 vòng (40 ô)</div>'
+            + '<div class="hint">Ô mất điện không thu được tiền thuê cho tới khi chủ đất đổ xúc xắc đủ 5 lần</div>'
           : `${state.pendingDisaster === 'chest' ? '🕴️ Có người chống lưng!' : '🌪️ Thiên tai!'} Bấm vào 1 ô <b>sáng</b> trên bàn để phá.`
             + '<div class="hint">2–4 nhà: bớt 1 nhà · đất trống / 1 nhà: chủ mất luôn đất</div>';
       } else if (state.phase === 'end') {
@@ -706,10 +707,10 @@
           <li>Lần đầu đứng vào ô trống chỉ được <b>mua đất</b>. Lần sau đứng vào ô đó thì xây thoải mái, tối đa <b>4 nhà</b>.</li>
           <li><b>Khách sạn</b> phải đợi lần đứng vào sau nữa (lúc đứng vào đã đủ 4 nhà). Không cần xây đều các ô trong khu.</li>
           <li>Thẻ <b>🌪️ Thiên tai</b> (Vận may) và <b>🕴️ Có người chống lưng</b> (Cơ hội): chọn 1 ô đất của người khác để phá 1 bậc nhà. Đất trống hoặc 1 nhà thì bị san phẳng, chủ mất luôn đất. Không phá được khách sạn, ga, điện nước, ô đang cắm sổ.</li>
-          <li>Thẻ <b>🔌 Cắt điện</b> (Cơ hội): chọn 1 ô bất kỳ của đối thủ (kể cả khách sạn, ga, điện nước) để cắt điện. Ô mất điện không thu được tiền thuê cho tới khi chủ đất đi đủ 1 vòng bàn cờ (40 ô) kể từ lúc bị cắt. Lùi thì phải đi bù, bị đưa vào tù không tính là đi. Ô đổi chủ thì chủ mới đi lại từ đầu.</li>
+          <li>Thẻ <b>🔌 Cắt điện</b> (Cơ hội): chọn 1 ô bất kỳ của đối thủ (kể cả khách sạn, ga, điện nước) để cắt điện. Ô mất điện không thu được tiền thuê cho tới khi chủ đất bấm đổ xúc xắc đủ 5 lần (mọi lần đổ đều tính, kể cả đổ đôi và đổ trong tù). Ô đổi chủ thì có điện lại luôn.</li>
           <li>Thẻ <b>🎤 Giờ rap</b> (Cơ hội): người bốc rap cho cả bàn nghe, mỗi người còn lại bấm chấm: hay thì cho 30 củ, chưa hay cho 20 củ. Sau 30 giây ai chưa chấm tính là chưa hay.</li>
           <li>Thẻ <b>💤 Ngủ quên</b> (Cơ hội): bạn mất lượt tiếp theo (đang đổ đôi cũng không được đổ tiếp). Thẻ <b>🍻 Rủ đi nhậu</b> (Cơ hội): chọn 1 người khác, người đó mất lượt tiếp theo.</li>
-          <li>Thẻ <b>🛺 Xích lô du lịch</b> (Vận may): bấm 1 ô trên bàn để tới, trừ nhà ga và ô Bị đi tù (đi theo chiều bàn cờ, qua Xuất phát vẫn nhận lương, không tính vào vòng cắt điện), rồi làm theo ô đó như thường.</li>
+          <li>Thẻ <b>🛺 Xích lô du lịch</b> (Vận may): bấm 1 ô trên bàn để tới, trừ nhà ga và ô Bị đi tù (đi theo chiều bàn cờ, qua Xuất phát vẫn nhận lương), rồi làm theo ô đó như thường.</li>
           <li>Dừng ở ô <b>🛵 Xe ôm truyền thống</b>: trả 150 củ tiền xe thì được chọn 1 ô để tới như thẻ Xích lô du lịch, nhưng qua Xuất phát không nhận lương (bật hũ tiền thì tiền xe vào hũ). Không đủ tiền hoặc không muốn đi thì thôi.</li>
           <li>Bán nhà lại cho ngân hàng được 80% giá xây.</li>
         </ul>
@@ -832,7 +833,7 @@
       case 'skipOther': return 'Chọn 1 người bắt mất lượt tiếp theo';
       case 'rap': return `Rap cho cả bàn: hay thì mỗi người cho ${a.good} ${C}, chưa hay cho ${a.bad} ${C}`;
       case 'disaster': return 'Phá 1 bậc nhà của người khác';
-      case 'blackout': return 'Cắt điện 1 ô của đối thủ tới khi chủ đất đi đủ 1 vòng';
+      case 'blackout': return 'Cắt điện 1 ô của đối thủ tới khi chủ đất đổ đủ 5 lần';
       default: return '';
     }
   }
@@ -1012,7 +1013,7 @@
     const btns = [];
     if (st) {
       const owner = st.owner && playerById(st.owner);
-      body += `<p><b>Chủ:</b> ${owner ? who(owner) : 'Chưa có ai'}${st.mortgaged ? ' · 🏦 đang cắm sổ' : ''}${st.blackout ? ` · ⚡ <b>đang mất điện</b> (không thu tiền thuê), chủ đất còn phải đi <b>${st.blackout.left ?? 40} ô</b> nữa mới có điện lại` : ''}</p>`;
+      body += `<p><b>Chủ:</b> ${owner ? who(owner) : 'Chưa có ai'}${st.mortgaged ? ' · 🏦 đang cắm sổ' : ''}${st.blackout ? ` · ⚡ <b>đang mất điện</b> (không thu tiền thuê), chủ đất còn phải đổ xúc xắc <b>${st.blackout.left ?? 5} lần</b> nữa mới có điện lại` : ''}</p>`;
       if (st.owner === me) {
         if (sq.type === 'prop') {
           // Chỉ xây được ở ô đang đứng (vừa dừng chân trong lượt của mình)

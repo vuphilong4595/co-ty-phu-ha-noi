@@ -90,9 +90,9 @@ label input, .share input, .chat-form input, .modal input[type=number], .modal s
   font-size: calc(var(--b) / 92);
   box-shadow: var(--shadow);
 }
-/* Ô bị thẻ Cắt điện: phủ tối xanh đêm, chữ vàng "⚡ Mất điện" (hết 1 vòng thì trả lại) */
+/* Ô bị thẻ Cắt điện: phủ tối xanh đêm, chữ vàng "⚡ Mất điện · số lần đổ còn lại" */
 .cell.blackout::before {
-  content: '⚡ Mất điện'; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  content: attr(data-blackout); position: absolute; inset: 0; z-index: 3; pointer-events: none;
   display: flex; align-items: center; justify-content: center; text-align: center;
   background: rgba(12, 16, 40, .66); color: #ffd84a; font-weight: 800; font-size: .8em;
   text-shadow: 0 1px 2px #000;

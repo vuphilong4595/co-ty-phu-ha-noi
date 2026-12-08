@@ -324,7 +324,7 @@ function drawSideTile(ctx, sq, owner, mortgaged, rot = 0, rentLabel = null, blac
     ctx.lineWidth = 6;
     ctx.strokeStyle = INK;
     const labels = [];
-    if (blackout) labels.push(['⚡ MẤT ĐIỆN', '#ffd84a']);
+    if (blackout) labels.push([`⚡ MẤT ĐIỆN · ${blackout}`, '#ffd84a']);
     if (mortgaged) labels.push(['CẮM SỔ', '#fff']);
     labels.forEach(([text, color], k) => {
       const y = (k - (labels.length - 1) / 2) * 48;
@@ -1465,7 +1465,7 @@ function init() {
       // Ô có chủ: hiện tiền thuê hiện tại thay cho giá mua (đổi theo số nhà, đủ khu, số ga...)
       const rent = owner && GD.rentInfo ? GD.rentInfo(state.props, t.idx) : null;
       const rentLabel = rent ? rent.label : null;
-      const blackout = !!(st && st.blackout); // bị thẻ Cắt điện: ô tối, chữ MẤT ĐIỆN, không thu tiền thuê
+      const blackout = st && st.blackout ? st.blackout.left || 0 : 0; // bị thẻ Cắt điện: ô tối, chữ MẤT ĐIỆN + số lần đổ còn lại
       const key = `${owner ? owner.color : ''}|${mortgaged}|${blackout}|${rentLabel}|${fontsKey}|${assetsKey}|${view.name}`;
       if (key !== t.texKey) {
         t.texKey = key;

@@ -79,8 +79,8 @@ Railway và Fly.io làm tương tự. Lưu ý gói miễn phí của Render sẽ
   lưng). Người bốc chọn 1 ô đất của người khác để phá 1 bậc nhà; đất trống hoặc 1 nhà thì bị san phẳng và chủ mất
   luôn đất. Không phá được khách sạn, ga, điện nước, ô đang cắm sổ.
 - Bộ Cơ hội còn có thẻ **🔌 Cắt điện**: chọn 1 ô bất kỳ của đối thủ (kể cả khách sạn, ga, điện nước). Ô đó tối lại,
-  ghi "Mất điện", không thu được tiền thuê cho tới khi chủ đất đi đủ 1 vòng bàn cờ (40 ô) kể từ lúc bị cắt. Lùi thì phải đi bù,
-  bị đưa thẳng vào tù không tính là đi, ô đổi chủ thì chủ mới đi lại từ đầu.
+  ghi "Mất điện", không thu được tiền thuê cho tới khi chủ đất bấm đổ xúc xắc đủ 5 lần (mọi lần đổ đều tính, kể cả đổ
+  đôi và đổ trong tù). Ô đổi chủ thì có điện lại luôn.
 - Bộ Cơ hội có thẻ **🎤 Giờ rap**: người bốc rap cho cả bàn nghe, mỗi người còn lại bấm chấm: hay thì cho 30 củ,
   chưa hay cho 20 củ. Sau 30 giây ai chưa chấm tính là chưa hay.
 - Bộ Cơ hội có thẻ **💤 Ngủ quên** (bạn mất lượt tiếp theo, đang đổ đôi cũng không được đổ tiếp) và **🍻 Rủ đi nhậu** (chọn 1 người khác, người đó mất lượt
@@ -88,7 +88,7 @@ Railway và Fly.io làm tương tự. Lưu ý gói miễn phí của Render sẽ
 - Dừng ở ô góc **🛵 Xe ôm truyền thống**: trả 150 củ tiền xe thì được chọn 1 ô để tới như thẻ Xích lô du lịch, nhưng qua
   Xuất phát không nhận lương (bật hũ tiền thì tiền xe vào hũ).
   Không đủ tiền hoặc không muốn đi thì thôi.
-- Bộ Vận may có thẻ **🛺 Xích lô du lịch**: bấm 1 ô trên bàn để tới, trừ nhà ga và ô Bị đi tù; không tính vào vòng cắt điện (đi theo chiều bàn cờ, qua Xuất phát vẫn
+- Bộ Vận may có thẻ **🛺 Xích lô du lịch**: bấm 1 ô trên bàn để tới, trừ nhà ga và ô Bị đi tù (đi theo chiều bàn cờ, qua Xuất phát vẫn
   nhận lương), rồi làm theo ô đó như thường.
 - Ga tàu: càng nhiều ga tiền vé càng cao. Điện lực và Nước sạch: tiền thuê = xúc xắc × 4 (có cả hai thì × 10).
 - Đổ đôi được đổ tiếp, đổ đôi 3 lần liền thì phải "Đi tù".

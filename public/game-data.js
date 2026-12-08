@@ -72,7 +72,7 @@
   // disaster (Vận may: Thiên tai / Cơ hội: Có người chống lưng): người bốc chọn 1 ô đất của người khác để phá
   // 1 bậc; đất trống / 1 nhà thì mất luôn đất; khách sạn không phá được,
   // blackout (Cơ hội: Cắt điện): người bốc chọn 1 ô đất bất kỳ của đối thủ (kể cả khách sạn, ga, điện nước);
-  // ô đó mất điện, không thu tiền thuê cho tới khi chủ ô đi đủ 1 vòng (qua hết 40 ô) kể từ lúc bị cắt
+  // ô đó mất điện, không thu tiền thuê cho tới khi chủ ô đổ xúc xắc đủ 5 lần
   const CHANCE = [
     { text: 'THIÊN TAI! Bão quét qua phố. Chọn 1 ô đất của người khác để phá 1 bậc nhà.', a: { t: 'disaster' } },
     { text: 'Trúng Vietlott giải khuyến khích. Nhận 150 củ!', a: { t: 'money', n: 150 } },
@@ -102,7 +102,7 @@
 
   const CHEST = [
     { text: 'CÓ NGƯỜI CHỐNG LƯNG! Ô dù to gọi điện "xử lý" giúp. Chọn 1 ô đất của người khác để phá 1 bậc nhà.', a: { t: 'disaster' } },
-    { text: 'CẮT ĐIỆN! Điện lực "bảo trì đột xuất". Chọn 1 ô đất của đối thủ để cắt điện: ô đó không thu được tiền thuê cho tới khi chủ đất đi đủ 1 vòng bàn cờ.', a: { t: 'blackout' } },
+    { text: 'CẮT ĐIỆN! Điện lực "bảo trì đột xuất". Chọn 1 ô đất của đối thủ để cắt điện: ô đó không thu được tiền thuê cho tới khi chủ đất đổ xúc xắc đủ 5 lần.', a: { t: 'blackout' } },
     { text: 'Bà ngoại lì xì Tết. Nhận 100 củ.', a: { t: 'money', n: 100 } },
     { text: 'Ăn bún chả phố cổ bị chặt chém. Trả 50 củ.', a: { t: 'money', n: -50 } },
     { text: 'Tiền điện tháng 7 về, điều hoà chạy cả đêm. Trả 100 củ.', a: { t: 'money', n: -100 } },
