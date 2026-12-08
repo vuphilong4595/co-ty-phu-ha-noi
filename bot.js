@@ -94,12 +94,12 @@ function auctionAction(room, bot) {
 // Đang nợ: bán nhà trước, rồi cắm đất lẻ/rẻ trước, hết cách mới phá sản
 function debtAction(room, bot) {
   const mine = ownedBy(room, bot.id);
-  const withHouses = mine.filter((i) => room.props[i].houses > 0)
+  const withHouses = mine.filter((i) => room.props[i].houses > 0 && !room.props[i].mortgaged)
     .sort((a, b) => room.props[b].houses - room.props[a].houses);
   if (withHouses.length) return { type: 'sell', idx: withHouses[0] };
   const inSet = (i) => (BOARD[i].group && ownsGroup(room, bot.id, BOARD[i].group) ? 1 : 0);
   const canMortgage = mine
-    .filter((i) => !room.props[i].mortgaged && !(BOARD[i].group && groupHasHouses(room, BOARD[i].group)))
+    .filter((i) => !room.props[i].mortgaged)
     .sort((a, b) => inSet(a) - inSet(b) || BOARD[a].price - BOARD[b].price);
   if (canMortgage.length) return { type: 'mortgage', idx: canMortgage[0] };
   return { type: 'bankrupt' };
@@ -127,7 +127,7 @@ function unmortgageAction(room, bot) {
   const inSet = (i) => (BOARD[i].group && ownsGroup(room, bot.id, BOARD[i].group) ? 0 : 1);
   const list = ownedBy(room, bot.id).filter((i) => room.props[i].mortgaged).sort((a, b) => inSet(a) - inSet(b));
   for (const i of list) {
-    const cost = GD.unmortgageCost(BOARD[i]);
+    const cost = GD.unmortgageCost(BOARD[i], room.props[i].houses);
     if (bot.money - cost >= UNMORTGAGE_RESERVE) return { type: 'unmortgage', idx: i };
   }
   return null;
@@ -167,6 +167,13 @@ function turnAction(room, bot) {
   if (room.phase === 'buy') return { type: buyDecision(room, bot) };
   if (room.phase === 'buyout') return { type: buyoutDecision(room, bot) };
   if (room.phase === 'disaster') return { type: 'disaster', idx: game.bestDisasterTarget(room, bot) };
+  if (room.phase === 'xeomAsk') {
+    // Đi xe ôm khi có đất trống đáng mua và vẫn dư tiền sau khi trả tiền xe
+    const fare = BOARD[bot.pos].fare || 150;
+    const dest = game.bestMoveTarget(room, bot);
+    const worth = room.props[dest] && !room.props[dest].owner && bot.money - fare - BOARD[dest].price >= BUY_RESERVE;
+    return { type: worth ? 'xeomRide' : 'xeomSkip' };
+  }
   if (room.phase === 'pickMove') return { type: 'pickMove', idx: game.bestMoveTarget(room, bot) };
   if (room.phase === 'pickSkip') return { type: 'pickSkip', target: game.bestSkipTarget(room, bot) };
   if (room.phase === 'end') return buildAction(room, bot) || unmortgageAction(room, bot) || { type: 'endTurn' };
@@ -179,14 +186,17 @@ function fallbackFor(room, msg) {
   if (['build', 'unmortgage'].includes(msg.type)) return { type: 'endTurn' };
   if (msg.type === 'buy') return { type: 'skipBuy' };
   if (msg.type === 'buyout') return { type: 'skipBuyout' };
+  if (msg.type === 'xeomRide') return { type: 'xeomSkip' };
   if (['sell', 'mortgage'].includes(msg.type)) return { type: 'bankrupt' };
   if (['payJail', 'useJailCard'].includes(msg.type)) return { type: 'roll' };
   if (msg.type === 'tradeRespond') return { ...msg, accept: false };
   return null;
 }
 
+// Bot thật và người chơi mất kết nối quá 30 giây (bot chơi thay tới khi họ vào lại)
 function choose(room) {
-  const bots = room.players.filter((p) => p.isBot && !p.bankrupt);
+  const now = Date.now();
+  const bots = room.players.filter((p) => game.autoPlayed(p, now) && !p.bankrupt);
   if (!bots.length) return null;
 
   const inDebt = bots.find((b) => b.money < 0);
@@ -219,7 +229,7 @@ function choose(room) {
   }
 
   const cur = room.players[room.turn];
-  if (cur && cur.isBot && !cur.bankrupt) {
+  if (cur && game.autoPlayed(cur, now) && !cur.bankrupt) {
     const msg = turnAction(room, cur);
     if (msg) return { bot: cur, msg };
   }
@@ -251,7 +261,7 @@ function act(room, bot, msg, now) {
 
 // Gọi định kỳ. Trả về true nếu bot vừa làm gì đó (cần gửi trạng thái mới cho mọi người).
 function step(room, now = Date.now()) {
-  if (!['roll', 'buy', 'buyout', 'auction', 'disaster', 'pickSkip', 'pickMove', 'rap', 'end'].includes(room.phase)) return false;
+  if (!['roll', 'buy', 'buyout', 'auction', 'disaster', 'pickSkip', 'xeomAsk', 'pickMove', 'rap', 'end'].includes(room.phase)) return false;
   const key = stateKey(room);
   if (key !== room.botKey) {
     // Có gì mới (người thật vừa đi, vừa trả giá...) thì bot nghĩ một chút rồi mới làm

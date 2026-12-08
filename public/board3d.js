@@ -26,7 +26,7 @@ const GAP = 0.06;
 // az = hướng nhìn quanh bàn, el = độ nghiêng nhìn xuống (cao hơn thì chữ trên ô đỡ bị dẹt)
 const VIEWS = {
   diagonal: { az: Math.PI / 4, el: THREE.MathUtils.degToRad(56), lead: 0.6 },
-  straight: { az: 0, el: THREE.MathUtils.degToRad(64), lead: 0.4 },
+  straight: { az: 0, el: THREE.MathUtils.degToRad(74), lead: 0.4 },
 };
 const view = { name: 'diagonal', ...VIEWS.diagonal };
 const FAR_DIR = new THREE.Vector3(); // hướng ra xa người xem
@@ -1307,7 +1307,7 @@ function init() {
       part(g, new THREE.BoxGeometry(0.34, 0.17, 0.01), new THREE.MeshLambertMaterial({ map: makeTexture(sign.canvas) }), -0.42, 0.55, -0.29);
       return g;
     },
-    // Đi ngược chiều: biển cấm đi ngược chiều, 2 cọc nón giao thông
+    // Ô Bị đi tù: biển cấm đi ngược chiều, 2 cọc nón giao thông
     gotojail() {
       const g = new THREE.Group();
       const grey = mat(0x9aa0a8);
@@ -1608,7 +1608,17 @@ function init() {
     for (const x of [-r, r]) for (const z of [-r, r]) for (const y of [-0.5, 1.1]) pts.push(new THREE.Vector3(cx + x, y, cz + z));
     return pts;
   };
-  const fullPts = boxPts(HALF + 0.25);
+  // Xem cả bàn: phóng to hết cỡ. Mép xa và 2 bên lấy đủ (kể cả mô hình cao ở 2 góc xa); mép gần người xem
+  // (hàng Xuất phát ... Đi tù) cho phép cắt bớt nửa ô góc Xuất phát và Đi tù, chỉ cần thấy đủ các ô giữa
+  const fullPts = (() => {
+    const pts = [];
+    const r = HALF + 0.05;
+    const nearX = HALF - CORNER * 0.5; // cắt nửa ô góc gần người xem
+    for (const x of [-r, r]) for (const y of [-0.2, 1.1]) pts.push(new THREE.Vector3(x, y, -r)); // 2 góc xa
+    for (const x of [-r, r]) pts.push(new THREE.Vector3(x, 0.05, HALF - CORNER)); // 2 bên, sát hàng gần (mép ngoài ô, không có nhà)
+    for (const x of [-nearX, nearX]) pts.push(new THREE.Vector3(x, 0.05, r)); // mép gần, đã cắt góc
+    return pts;
+  })();
   const fitV = new THREE.Vector3();
   function placeCamera(target, dist) {
     camera.position.copy(target).addScaledVector(VIEW_DIR, dist);
@@ -1621,7 +1631,7 @@ function init() {
       placeCamera(target, dist);
       return pts.every((p) => {
         fitV.copy(p).project(camera);
-        return Math.abs(fitV.x) <= 0.95 && Math.abs(fitV.y) <= 0.95 && Math.abs(fitV.z) < 1;
+        return Math.abs(fitV.x) <= 0.995 && Math.abs(fitV.y) <= 0.995 && Math.abs(fitV.z) < 1;
       });
     };
     let lo = 4;

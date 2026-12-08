@@ -148,6 +148,7 @@ io.on('connection', (socket) => {
     const p = token && room.players.find((x) => x.token === token);
     if (p) {
       p.connected = true;
+      p.disconnectedAt = null; // vào lại: lấy lại quyền điều khiển từ bot chơi thay
       p.socketId = socket.id;
       socket.data.playerId = p.id;
       reply(cb, { playerId: p.id });
@@ -183,7 +184,12 @@ io.on('connection', (socket) => {
     const p = room.players.find((x) => x.id === socket.data.playerId);
     if (!p || p.socketId !== socket.id) return;
     p.connected = false;
+    p.disconnectedAt = Date.now();
     broadcast(room);
+    // Quá 30 giây chưa vào lại thì bot chơi thay: báo cho cả phòng thấy dấu "máy chơi hộ"
+    setTimeout(() => {
+      if (!p.connected && rooms.get(room.id) === room) broadcast(room);
+    }, game.AWAY_AUTO_MS + 200);
     if (room.phase === 'lobby') {
       setTimeout(() => {
         if (!p.connected && room.phase === 'lobby' && room.players.includes(p)) {

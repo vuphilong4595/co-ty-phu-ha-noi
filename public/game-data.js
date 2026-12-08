@@ -45,7 +45,7 @@
     { type: 'chest', name: 'Cơ hội', icon: '🏮', desc: 'Bốc một thẻ Cơ hội.' },
     P('Phố Bà Triệu', 'orange', 180, [14, 70, 200, 550, 750, 950], 'Bún bò, phở, kem... đi một đoạn là tăng hai cân.'),
     P('Phố Hai Bà Trưng', 'orange', 200, [16, 80, 220, 600, 800, 1000], 'Hàng cây cổ thụ đẹp, giờ cao điểm tắc đẹp không kém.'),
-    { type: 'free', name: 'Xe ôm truyền thống', icon: '🛵', desc: 'Bác xe ôm đầu ngõ chở đi đâu cũng được: chọn 1 ô bất kỳ trên bàn để tới (qua Xuất phát vẫn nhận lương).' },
+    { type: 'free', name: 'Xe ôm truyền thống', icon: '🛵', fare: 150, desc: 'Bác xe ôm đầu ngõ chở đi đâu cũng được: trả 150 củ tiền xe thì chọn 1 ô trên bàn để tới (trừ nhà ga và ô Bị đi tù; đi xe ôm qua Xuất phát không nhận lương). Không đủ tiền hoặc không đi thì thôi.' },
     P('Phố Kim Mã', 'red', 220, [18, 90, 250, 700, 875, 1050], 'Đường lớn, nhiều ngân hàng. Rút tiền dễ, giữ tiền khó.'),
     { type: 'chance', name: 'Vận may', icon: '🍀', desc: 'Bốc một thẻ Vận may.' },
     P('Đường Láng Hạ', 'red', 220, [18, 90, 250, 700, 875, 1050], 'Toà nhà văn phòng mọc như nấm, chỗ gửi xe thì không.'),
@@ -55,7 +55,7 @@
     P('Phố Quảng An', 'yellow', 260, [22, 110, 330, 800, 975, 1150], 'Biệt thự view hồ. Hàng xóm toàn người nước ngoài.'),
     U('Nước sạch', '💧', 'Nước có lúc hơi đục, hoá đơn thì lúc nào cũng trong veo.'),
     P('Phố Đặng Thai Mai', 'yellow', 280, [24, 120, 360, 850, 1025, 1200], 'Phố nhà giàu Tây Hồ. Xe đỗ trước cửa toàn xe tiền tỷ.'),
-    { type: 'gotojail', name: 'Đi ngược chiều', icon: '👮', desc: 'Bị tuýt còi! Phải đi tù ngay, không qua Xuất phát, không nhận lương.' },
+    { type: 'gotojail', name: 'Bị đi tù', icon: '👮', desc: 'Bị tuýt còi! Phải đi tù ngay, không qua Xuất phát, không nhận lương.' },
     P('Phố Phan Đình Phùng', 'green', 300, [26, 130, 390, 900, 1100, 1275], 'Con đường đẹp nhất Hà Nội. Mùa thu ai cũng ra chụp ảnh.'),
     P('Phố Hoàng Diệu', 'green', 300, [26, 130, 390, 900, 1100, 1275], 'Yên tĩnh, rợp bóng cây, cảm giác đi ngang là phải đi chậm lại.'),
     { type: 'chest', name: 'Cơ hội', icon: '🏮', desc: 'Bốc một thẻ Cơ hội.' },
@@ -91,7 +91,7 @@
     { text: 'Livestream bán hàng chốt đơn liên tục. Nhận 100 củ.', a: { t: 'money', n: 100 } },
     { text: 'Đặt xe ôm công nghệ, bị chở tới Điện lực hoặc Nước sạch gần nhất. Nếu có chủ, đổ lại xúc xắc và trả gấp 10 lần.', a: { t: 'nearestUtil' } },
     { text: 'Đặt Grab nhầm điểm đón, bị chở tới ga gần nhất. Nếu ga có chủ, trả gấp đôi tiền vé.', a: { t: 'nearestRail' } },
-    { text: 'XÍCH LÔ DU LỊCH! Bác tài mời lên xe dạo phố. Chọn 1 ô bất kỳ trên bàn để tới (qua Xuất phát vẫn nhận lương).', a: { t: 'cyclo' } },
+    { text: 'XÍCH LÔ DU LỊCH! Bác tài mời lên xe dạo phố. Chọn 1 ô trên bàn để tới, trừ nhà ga và ô Bị đi tù (qua Xuất phát vẫn nhận lương).', a: { t: 'cyclo' } },
     // Thêm lá cho tiền
     { text: 'Cổ phiếu "ăn theo" tin đồn bỗng tăng trần 3 phiên. Chốt lời 200 củ!', a: { t: 'money', n: 200 } },
     { text: 'Quán phở gia truyền nhờ bạn làm mẫu chụp quảng cáo. Nhận 120 củ.', a: { t: 'money', n: 120 } },
@@ -119,7 +119,7 @@
     { text: 'Sửa đường ống nước cả khu: 40 củ mỗi nhà, 115 củ mỗi khách sạn.', a: { t: 'repairs', house: 40, hotel: 115 } },
     { text: 'Đi họp tổ dân phố, có bồi dưỡng. Nhận 50 củ.', a: { t: 'money', n: 50 } },
     { text: 'Cho sinh viên thuê phòng trọ, thu tiền cọc. Nhận 100 củ.', a: { t: 'money', n: 100 } },
-    { text: 'NGỦ QUÊN! Tối qua bia hơi Tạ Hiện tới 2 giờ sáng. Bạn mất lượt tiếp theo.', a: { t: 'skipSelf' } },
+    { text: 'NGỦ QUÊN! Tối qua bia hơi Tạ Hiện tới 2 giờ sáng. Bạn mất lượt tiếp theo (đổ đôi cũng không được đổ tiếp).', a: { t: 'skipSelf' } },
     { text: 'RỦ ĐI NHẬU! Mời 1 người đi bia hơi tăng ba. Bạn tỉnh như sáo, người kia say bí tỉ, mất lượt tiếp theo.', a: { t: 'skipOther' } },
     { text: 'GIỜ RAP! Rap cho cả bàn nghe một đoạn. Ai thấy hay cho bạn 30 củ, không hay cũng phải cho 20 củ.', a: { t: 'rap', good: 30, bad: 20 } },
     // Thêm lá cho tiền
@@ -200,12 +200,14 @@
   }
 
   // Luật chính thức: ngân hàng chỉ có 32 nhà và 12 khách sạn
-  // Cắm sổ đỏ được 90% giá đất, chuộc lại mất 110% giá đất. Bán nhà lại cho ngân hàng được 80% giá xây.
+  // Cắm sổ đỏ được 90% giá trị, chuộc lại mất 110% giá trị. Bán nhà lại cho ngân hàng được 80% giá xây.
+  // Ô có nhà thì cắm cả đất lẫn nhà: giá trị = giá đất + giá xây số nhà đang có (khách sạn tính 5 nhà).
   const MORTGAGE_RATE = 0.9;
   const UNMORTGAGE_RATE = 1.1;
   const HOUSE_SELL_RATE = 0.8;
-  const mortgageValue = (sq) => Math.floor(sq.price * MORTGAGE_RATE);
-  const unmortgageCost = (sq) => Math.ceil(sq.price * UNMORTGAGE_RATE);
+  const landAndHouses = (sq, houses = 0) => sq.price + (sq.group && houses ? houses * GROUPS[sq.group].houseCost : 0);
+  const mortgageValue = (sq, houses = 0) => Math.floor(landAndHouses(sq, houses) * MORTGAGE_RATE);
+  const unmortgageCost = (sq, houses = 0) => Math.ceil(landAndHouses(sq, houses) * UNMORTGAGE_RATE);
   const houseSellValue = (group) => Math.floor(GROUPS[group].houseCost * HOUSE_SELL_RATE);
 
   // Không còn giới hạn số nhà / khách sạn: 2 số này chỉ là mốc đếm ban đầu

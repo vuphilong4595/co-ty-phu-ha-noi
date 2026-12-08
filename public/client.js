@@ -185,7 +185,7 @@
     const isHost = state.hostId === me;
     $('#lobby-players').innerHTML = state.players.map((p) => `
       <li><span class="pc">${pawnIcon(p.color)}</span><span title="Hình dáng">${shapeIcon(p.shape)}</span>
-      <b>${esc(p.name)}</b>${p.isBot ? ' <span class="tag">🤖 máy</span>' : ''}${p.id === me ? ' <span class="tag">bạn</span>' : ''}${p.id === state.hostId ? ' <span class="tag">⭐ chủ phòng</span>' : ''}${p.connected ? '' : ' <span class="tag">📴</span>'}${p.isBot && isHost ? `<button class="btn ghost bot-rm" data-rmbot="${p.id}" title="Bỏ bot này">✕</button>` : ''}</li>`).join('')
+      <b>${esc(p.name)}</b>${p.isBot ? ' <span class="tag">🤖 máy</span>' : ''}${p.id === me ? ' <span class="tag">bạn</span>' : ''}${p.id === state.hostId ? ' <span class="tag">⭐ chủ phòng</span>' : ''}${p.connected ? '' : ` <span class="tag">${p.autoPlay ? '📴 🤖 máy chơi hộ' : '📴'}</span>`}${p.isBot && isHost ? `<button class="btn ghost bot-rm" data-rmbot="${p.id}" title="Bỏ bot này">✕</button>` : ''}</li>`).join('')
       + (state.players.length < 6 ? '<li class="hint">⏳ Đang chờ thêm người...</li>' : '');
     $('#lobby-actions').innerHTML = (isHost
       ? `<button id="btn-start" class="btn btn-big green" ${state.players.length < 2 ? 'disabled' : ''}>🚀 Bắt đầu (${state.players.length} người)</button>`
@@ -465,6 +465,12 @@
         btns.push(`<button class="btn btn-big green" data-a="buyout" ${mine.money < b.price ? 'disabled' : ''}>🤝 Mua lại ${money(b.price)}</button>`);
         btns.push('<button class="btn ghost" data-a="skipBuyout">🙅 Thôi</button>');
         btns.push(`<button class="btn ghost" data-prop="${b.idx}">ℹ️ Xem</button>`);
+      } else if (state.phase === 'xeomAsk') {
+        const fare = BOARD[mine.pos].fare || 150;
+        status = `🛵 Bác xe ôm mời: trả <b>${money(fare)}</b> tiền xe thì chở tới ô bạn chọn.`
+          + '<div class="hint">Không chở tới nhà ga, ô Bị đi tù · qua Xuất phát không nhận lương</div>';
+        btns.push(`<button class="btn btn-big green" data-a="xeomRide" ${mine.money < fare ? 'disabled' : ''}>🛵 Trả ${money(fare)}, đi</button>`);
+        btns.push('<button class="btn ghost" data-a="xeomSkip">🙅 Thôi, không đi</button>');
       } else if (state.phase === 'pickMove') {
         status = (state.pendingMove === 'xeom' ? '🛵 Xe ôm đây! Đi đâu bác chở?' : '🛺 Xích lô du lịch!') + ' Bấm vào ô <b>bất kỳ</b> trên bàn để tới.'
           + '<div class="hint">Đi theo chiều bàn cờ, qua Xuất phát vẫn nhận lương</div>';
@@ -480,8 +486,8 @@
         btns.push(`<button class="btn btn-big" data-a="endTurn" ${mine.money < 0 ? 'disabled' : ''}>⏭️ Kết thúc lượt</button>`);
       }
     } else if (cur) {
-      status = `⏳ Đang chờ ${who(cur)}${state.phase === 'buy' ? ' suy nghĩ có mua đất không' : state.phase === 'buyout' ? ' suy nghĩ có mua lại đất không' : state.phase === 'pickSkip' ? ' chọn người bắt mất lượt' : state.phase === 'pickMove' ? ' chọn ô đi xích lô' : state.phase === 'disaster' ? (state.pendingKind === 'blackout' ? ' chọn đất để cắt điện' : ' chọn đất để phá') : ''}...`;
-      if (!cur.connected && mine && !mine.bankrupt) btns.push('<button class="btn ghost" data-a="skipAfk">⏭️ Bỏ qua lượt (mất kết nối)</button>');
+      status = `⏳ Đang chờ ${who(cur)}${state.phase === 'buy' ? ' suy nghĩ có mua đất không' : state.phase === 'buyout' ? ' suy nghĩ có mua lại đất không' : state.phase === 'pickSkip' ? ' chọn người bắt mất lượt' : state.phase === 'xeomAsk' ? ' quyết định có đi xe ôm không' : state.phase === 'pickMove' ? ' chọn ô để tới' : state.phase === 'disaster' ? (state.pendingKind === 'blackout' ? ' chọn đất để cắt điện' : ' chọn đất để phá') : ''}...`;
+      if (!cur.connected && !cur.autoPlay && mine && !mine.bankrupt) btns.push('<button class="btn ghost" data-a="skipAfk">⏭️ Bỏ qua lượt (mất kết nối)</button>');
     }
 
     if (mine && !mine.bankrupt && state.phase !== 'over') {
@@ -699,22 +705,22 @@
           <li>Chỉ xây được ở <b>ô đất mình đang đứng</b> (vừa dừng chân trong lượt).</li>
           <li>Lần đầu đứng vào ô trống chỉ được <b>mua đất</b>. Lần sau đứng vào ô đó thì xây thoải mái, tối đa <b>4 nhà</b>.</li>
           <li><b>Khách sạn</b> phải đợi lần đứng vào sau nữa (lúc đứng vào đã đủ 4 nhà). Không cần xây đều các ô trong khu.</li>
-          <li>Thẻ <b>🌪️ Thiên tai</b> (Vận may) và <b>🕴️ Có người chống lưng</b> (Cơ hội): chọn 1 ô đất của người khác để phá 1 bậc nhà. Đất trống hoặc 1 nhà thì bị san phẳng, chủ mất luôn đất. Không phá được khách sạn, ga, điện nước.</li>
+          <li>Thẻ <b>🌪️ Thiên tai</b> (Vận may) và <b>🕴️ Có người chống lưng</b> (Cơ hội): chọn 1 ô đất của người khác để phá 1 bậc nhà. Đất trống hoặc 1 nhà thì bị san phẳng, chủ mất luôn đất. Không phá được khách sạn, ga, điện nước, ô đang cắm sổ.</li>
           <li>Thẻ <b>🔌 Cắt điện</b> (Cơ hội): chọn 1 ô bất kỳ của đối thủ (kể cả khách sạn, ga, điện nước) để cắt điện. Ô mất điện không thu được tiền thuê cho tới khi chủ đất đi đủ 1 vòng bàn cờ (40 ô) kể từ lúc bị cắt. Lùi thì phải đi bù, bị đưa vào tù không tính là đi. Ô đổi chủ thì chủ mới đi lại từ đầu.</li>
           <li>Thẻ <b>🎤 Giờ rap</b> (Cơ hội): người bốc rap cho cả bàn nghe, mỗi người còn lại bấm chấm: hay thì cho 30 củ, chưa hay cho 20 củ. Sau 30 giây ai chưa chấm tính là chưa hay.</li>
-          <li>Thẻ <b>💤 Ngủ quên</b> (Cơ hội): bạn mất lượt tiếp theo. Thẻ <b>🍻 Rủ đi nhậu</b> (Cơ hội): chọn 1 người khác, người đó mất lượt tiếp theo.</li>
-          <li>Thẻ <b>🛺 Xích lô du lịch</b> (Vận may): bấm 1 ô bất kỳ trên bàn để tới (đi theo chiều bàn cờ, qua Xuất phát vẫn nhận lương), rồi làm theo ô đó như thường.</li>
-          <li>Dừng ở ô <b>🛵 Xe ôm truyền thống</b>: cũng được chọn 1 ô bất kỳ để tới như thẻ Xích lô du lịch.</li>
+          <li>Thẻ <b>💤 Ngủ quên</b> (Cơ hội): bạn mất lượt tiếp theo (đang đổ đôi cũng không được đổ tiếp). Thẻ <b>🍻 Rủ đi nhậu</b> (Cơ hội): chọn 1 người khác, người đó mất lượt tiếp theo.</li>
+          <li>Thẻ <b>🛺 Xích lô du lịch</b> (Vận may): bấm 1 ô trên bàn để tới, trừ nhà ga và ô Bị đi tù (đi theo chiều bàn cờ, qua Xuất phát vẫn nhận lương, không tính vào vòng cắt điện), rồi làm theo ô đó như thường.</li>
+          <li>Dừng ở ô <b>🛵 Xe ôm truyền thống</b>: trả 150 củ tiền xe thì được chọn 1 ô để tới như thẻ Xích lô du lịch, nhưng qua Xuất phát không nhận lương (bật hũ tiền thì tiền xe vào hũ). Không đủ tiền hoặc không muốn đi thì thôi.</li>
           <li>Bán nhà lại cho ngân hàng được 80% giá xây.</li>
         </ul>
         <h4>🏦 Cắm sổ đỏ</h4>
         <ul>
-          <li>Cắm sổ được 90% giá đất. Chuộc lại mất 110% giá đất.</li>
+          <li>Cắm sổ được 90% giá trị, chuộc lại mất 110% giá trị. Ô có nhà thì cắm cả đất lẫn nhà (giá trị = giá đất + giá xây số nhà đang có); đang cắm sổ thì không thu tiền thuê, không bán nhà được.</li>
           <li>Nhận đất đang cắm sổ qua trao đổi phải nộp ngay 10% số tiền đã vay.</li>
         </ul>
         <h4>👮 Đi tù</h4>
         <ul>
-          <li>Phải đi tù khi dừng ô Đi ngược chiều, bốc phải thẻ, hoặc đổ đôi 3 lần liền.</li>
+          <li>Phải đi tù khi dừng ô Bị đi tù, bốc phải thẻ, hoặc đổ đôi 3 lần liền.</li>
           <li>Được ra tù khi đổ đôi, nộp ${GD.JAIL_FINE} củ, hoặc dùng thẻ người quen. Ngồi đủ 3 lượt thì bắt buộc nộp phạt.</li>
           <li>Trong lúc ngồi tù vẫn thu tiền thuê${s.trade ? ' và trao đổi' : ''} bình thường.</li>
         </ul>
@@ -762,7 +768,7 @@
         p.inJail ? '<img src="/badge.svg" class="badge-ic sm" alt="đang ở tù" title="Đang ở tù">' : '',
         p.jailCards ? '🪪' : '',
         p.skipTurns ? '<span class="zzz-tag" title="Mất lượt tiếp theo">ZZZ</span>' : '',
-        p.connected ? '' : '📴',
+        p.connected ? '' : p.autoPlay ? '<span title="Mất kết nối, máy đang chơi hộ">📴🤖</span>' : '<span title="Mất kết nối, quá 30 giây thì máy chơi hộ">📴</span>',
         p.bankrupt ? '💀' : '',
       ].join('');
       return `<div class="pcard${cur && cur.id === p.id && state.phase !== 'over' ? ' turn' : ''}${p.bankrupt ? ' dead' : ''}" style="--c:${p.color}">
@@ -821,7 +827,7 @@
       case 'repairs': return `Sửa nhà: ${a.house} ${C}/nhà, ${a.hotel} ${C}/khách sạn`;
       case 'payEach': return `Trả mỗi người ${a.n} ${C}`;
       case 'collectEach': return `Mỗi người trả ${a.n} ${C}`;
-      case 'cyclo': return 'Chọn 1 ô bất kỳ để tới';
+      case 'cyclo': return 'Chọn 1 ô để tới (trừ ga, ô Bị đi tù)';
       case 'skipSelf': return 'Mất lượt tiếp theo';
       case 'skipOther': return 'Chọn 1 người bắt mất lượt tiếp theo';
       case 'rap': return `Rap cho cả bàn: hay thì mỗi người cho ${a.good} ${C}, chưa hay cho ${a.bad} ${C}`;
@@ -981,7 +987,7 @@
     const picks = pickTargets();
     if (!picks) return openProp(idx);
     if (picks.includes(idx)) act({ type: state.phase === 'pickMove' ? 'pickMove' : 'disaster', idx });
-    else toast(state.phase === 'pickMove' ? 'Bạn đang đứng ở ô này rồi, chọn ô khác.' : 'Ô này không phá được. Bấm vào một ô sáng.');
+    else toast(state.phase === 'pickMove' ? 'Không chọn được ô này (ô đang đứng, nhà ga, ô Bị đi tù).' : 'Ô này không phá được. Bấm vào một ô sáng.');
   }
 
   function renderModal() {
@@ -1018,10 +1024,10 @@
             : st.houses === 4 && state.landedHouses < 4 ? 'Khách sạn phải đợi lần sau đứng vào ô này' : '';
           btns.push(`<button class="btn green" data-pa="build" ${why ? `disabled title="${why}"` : ''}>🏗️ Xây (${GROUPS[sq.group].houseCost})</button>`);
           if (why && st.owner === me && here) body += `<p class="hint">⚠️ ${why}.</p>`;
-          if (st.houses > 0) btns.push(`<button class="btn" data-pa="sell">🔨 Bán nhà (+${GD.houseSellValue(sq.group)})</button>`);
+          if (st.houses > 0 && !st.mortgaged) btns.push(`<button class="btn" data-pa="sell">🔨 Bán nhà (+${GD.houseSellValue(sq.group)})</button>`);
         }
-        if (st.mortgaged) btns.push(`<button class="btn" data-pa="unmortgage">📜 Chuộc sổ (${GD.unmortgageCost(sq)})</button>`);
-        else btns.push(`<button class="btn ghost" data-pa="mortgage">🏦 Cắm sổ (+${GD.mortgageValue(sq)})</button>`);
+        if (st.mortgaged) btns.push(`<button class="btn" data-pa="unmortgage">📜 Chuộc sổ (${GD.unmortgageCost(sq, st.houses)})</button>`);
+        else btns.push(`<button class="btn ghost" data-pa="mortgage">🏦 Cắm sổ${st.houses ? ' cả nhà' : ''} (+${GD.mortgageValue(sq, st.houses)})</button>`);
       }
     }
     $('#modal-box').innerHTML = `

@@ -72,20 +72,23 @@ Railway và Fly.io làm tương tự. Lưu ý gói miễn phí của Render sẽ
   lần đầu đứng vào ô trống chỉ được mua; lần sau đứng vào thì xây thoải mái tới 4 nhà; khách sạn phải đợi lần đứng vào
   sau nữa. Không cần xây đều các ô trong khu.
 - Không giới hạn số nhà và khách sạn: đủ tiền là xây được.
-- Cắm sổ được 90% giá đất, chuộc lại mất 110% giá đất. Bán nhà lại cho ngân hàng được 80% giá xây.
+- Cắm sổ được 90% giá trị, chuộc lại mất 110% giá trị. Ô có nhà thì cắm cả đất lẫn nhà (giá trị = giá đất + giá xây
+  số nhà đang có), không phải bán nhà trước. Bán nhà lại cho ngân hàng được 80% giá xây, không cần bán đều.
   Nhận đất đang cắm sổ qua trao đổi phải nộp ngay 10% số tiền đã vay.
 - Bộ thẻ Vận may và Cơ hội: 16 lá như bản chuẩn, thêm nhiều lá cho tiền và 1 lá tấn công (🌪️ Thiên tai / 🕴️ Có người chống
   lưng). Người bốc chọn 1 ô đất của người khác để phá 1 bậc nhà; đất trống hoặc 1 nhà thì bị san phẳng và chủ mất
-  luôn đất. Không phá được khách sạn, ga, điện nước.
+  luôn đất. Không phá được khách sạn, ga, điện nước, ô đang cắm sổ.
 - Bộ Cơ hội còn có thẻ **🔌 Cắt điện**: chọn 1 ô bất kỳ của đối thủ (kể cả khách sạn, ga, điện nước). Ô đó tối lại,
   ghi "Mất điện", không thu được tiền thuê cho tới khi chủ đất đi đủ 1 vòng bàn cờ (40 ô) kể từ lúc bị cắt. Lùi thì phải đi bù,
   bị đưa thẳng vào tù không tính là đi, ô đổi chủ thì chủ mới đi lại từ đầu.
 - Bộ Cơ hội có thẻ **🎤 Giờ rap**: người bốc rap cho cả bàn nghe, mỗi người còn lại bấm chấm: hay thì cho 30 củ,
   chưa hay cho 20 củ. Sau 30 giây ai chưa chấm tính là chưa hay.
-- Bộ Cơ hội có thẻ **💤 Ngủ quên** (bạn mất lượt tiếp theo) và **🍻 Rủ đi nhậu** (chọn 1 người khác, người đó mất lượt
+- Bộ Cơ hội có thẻ **💤 Ngủ quên** (bạn mất lượt tiếp theo, đang đổ đôi cũng không được đổ tiếp) và **🍻 Rủ đi nhậu** (chọn 1 người khác, người đó mất lượt
   tiếp theo).
-- Dừng ở ô góc **🛵 Xe ôm truyền thống** cũng được chọn 1 ô bất kỳ để tới, như thẻ Xích lô du lịch.
-- Bộ Vận may có thẻ **🛺 Xích lô du lịch**: bấm 1 ô bất kỳ trên bàn để tới (đi theo chiều bàn cờ, qua Xuất phát vẫn
+- Dừng ở ô góc **🛵 Xe ôm truyền thống**: trả 150 củ tiền xe thì được chọn 1 ô để tới như thẻ Xích lô du lịch, nhưng qua
+  Xuất phát không nhận lương (bật hũ tiền thì tiền xe vào hũ).
+  Không đủ tiền hoặc không muốn đi thì thôi.
+- Bộ Vận may có thẻ **🛺 Xích lô du lịch**: bấm 1 ô trên bàn để tới, trừ nhà ga và ô Bị đi tù; không tính vào vòng cắt điện (đi theo chiều bàn cờ, qua Xuất phát vẫn
   nhận lương), rồi làm theo ô đó như thường.
 - Ga tàu: càng nhiều ga tiền vé càng cao. Điện lực và Nước sạch: tiền thuê = xúc xắc × 4 (có cả hai thì × 10).
 - Đổ đôi được đổ tiếp, đổ đôi 3 lần liền thì phải "Đi tù".
@@ -98,7 +101,8 @@ Railway và Fly.io làm tương tự. Lưu ý gói miễn phí của Render sẽ
   tăng thêm; bấm một nút là xây một lèo lên mức đó.
 - Bấm vào bất kỳ ô đất nào để xem chi tiết, xây nhà, cắm sổ hoặc chuộc sổ.
 - Nút 🤝 Trao đổi để gạ kèo đổi đất và tiền với người khác (mặc định ẩn, chủ phòng bật trong phòng chờ).
-- Ai mất kết nối thì người khác có thể bấm "Bỏ qua lượt" để ván không bị treo.
+- Ai mất kết nối quá 30 giây thì bot tự chơi thay (tên có 📴🤖 máy chơi hộ); người đó mở lại link phòng trên cùng trình duyệt
+  là lấy lại quyền điều khiển ngay. Chưa tới 30 giây thì người khác có thể bấm "Bỏ qua lượt".
 - Nút 📖 Luật chơi trong game hiển thị đầy đủ luật của ván đang chơi.
 
 ### Tuỳ chọn cho chủ phòng (chỉnh trong phòng chờ)

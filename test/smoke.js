@@ -42,7 +42,11 @@ function check(room) {
     assert(Number.isFinite(p.money), `Tiền lỗi: ${p.name}`);
     assert(p.pos >= 0 && p.pos <= 39, `Vị trí lỗi: ${p.name}`);
   }
-  assert(['roll', 'buy', 'auction', 'end', 'over'].includes(room.phase), `Phase lỗi ${room.phase}`);
+  assert(['roll', 'buy', 'buyout', 'auction', 'disaster', 'pickSkip', 'xeomAsk', 'pickMove', 'rap', 'end', 'over'].includes(room.phase), `Phase lỗi ${room.phase}`);
+  if (room.phase === 'rap') assert(room.rap, 'Đang chấm rap mà không có ai rap');
+  if (room.phase === 'buyout') assert(room.pendingBuyout && room.props[room.pendingBuyout.idx].owner !== room.players[room.turn].id, 'Mua lại đất của chính mình');
+  for (const st of Object.values(room.props)) if (st.blackout) assert(st.owner && st.blackout.left > 0 && st.blackout.left <= 40, 'Cắt điện lỗi');
+  for (const p of room.players) assert(!p.skipTurns || p.skipTurns === 1, 'Mất lượt cộng dồn');
   if (room.phase === 'auction') assert(room.auction, 'Đang đấu giá mà không có phiên');
   if (room.phase !== 'over') assert(!room.players[room.turn].bankrupt, 'Lượt rơi vào người đã phá sản');
   JSON.stringify(game.publicState(room, now));
@@ -83,7 +87,29 @@ function playOne(nPlayers) {
     } else if (room.phase === 'buy') {
       const sq = BOARD[room.pendingBuy];
       tryAct(room, cur.id, { type: cur.money > sq.price + 50 && Math.random() < 0.8 ? 'buy' : 'skipBuy' });
+    } else if (room.phase === 'buyout') {
+      tryAct(room, cur.id, { type: Math.random() < 0.5 ? 'buyout' : 'skipBuyout' }) || tryAct(room, cur.id, { type: 'skipBuyout' });
+    } else if (room.phase === 'disaster') {
+      tryAct(room, cur.id, { type: 'disaster', idx: game.bestDisasterTarget(room, cur) });
+    } else if (room.phase === 'pickSkip') {
+      tryAct(room, cur.id, { type: 'pickSkip', target: game.bestSkipTarget(room, cur) });
+    } else if (room.phase === 'xeomAsk') {
+      tryAct(room, cur.id, { type: Math.random() < 0.5 ? 'xeomRide' : 'xeomSkip' }) || tryAct(room, cur.id, { type: 'xeomSkip' });
+    } else if (room.phase === 'pickMove') {
+      tryAct(room, cur.id, { type: 'pickMove', idx: Math.floor(Math.random() * 40) });
+    } else if (room.phase === 'rap') {
+      const by = room.rap.by;
+      for (const o of room.players) if (room.rap && !o.bankrupt && o.id !== by) tryAct(room, o.id, { type: 'rapVote', good: Math.random() < 0.5 });
     } else if (room.phase === 'end') {
+      if (Math.random() < 0.1) {
+        const mine = props.filter((i) => room.props[i].owner === cur.id && !room.props[i].mortgaged);
+        if (mine.length) tryAct(room, cur.id, { type: 'mortgage', idx: rand(mine) });
+      }
+      if (Math.random() < 0.1) {
+        const mine = props.filter((i) => room.props[i].owner === cur.id && room.props[i].mortgaged);
+        if (mine.length) tryAct(room, cur.id, { type: 'unmortgage', idx: rand(mine) });
+      }
+      if (Math.random() < 0.5) tryAct(room, cur.id, { type: 'build', idx: cur.pos, to: 1 + Math.floor(Math.random() * 5) });
       for (let k = 0; k < 6; k++) tryAct(room, cur.id, { type: 'build', idx: rand(props) });
       if (Math.random() < 0.05) {
         const others = room.players.filter((o) => o !== cur && !o.bankrupt);
