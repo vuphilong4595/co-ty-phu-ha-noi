@@ -7,6 +7,7 @@ const GD = require('./public/game-data');
 const CHANCE_DISASTER = GD.CHANCE.findIndex((c) => c.a.t === 'disaster');
 const CHEST_DISASTER = GD.CHEST.findIndex((c) => c.a.t === 'disaster');
 const CHANCE_BACK = GD.CHANCE.findIndex((c) => c.a.t === 'back');
+const CHANCE_CYCLO = GD.CHANCE.findIndex((c) => c.a.t === 'cyclo');
 const CHEST_BLACKOUT = GD.CHEST.findIndex((c) => c.a.t === 'blackout');
 const CHEST_RAP = GD.CHEST.findIndex((c) => c.a.t === 'rap');
 const CHEST_SKIP_SELF = GD.CHEST.findIndex((c) => c.a.t === 'skipSelf');
@@ -27,6 +28,24 @@ const SCENARIOS = {
     shape: 'turtle',
     setup: ({ me }) => {
       me.pos = 0;
+    },
+  },
+  xichlo: {
+    title: '🛺 Vận may: Xích lô du lịch',
+    note: 'Bấm Đổ xúc xắc → tới Vận may, bốc thẻ Xích lô du lịch → bấm 1 ô bất kỳ trên bàn, quân đi tới đó (qua Xuất phát vẫn +200).',
+    setup: ({ room, me, bot }) => {
+      me.pos = 0;
+      room.rigDice = [[3, 4]];
+      topCard(room, 'chance', CHANCE_CYCLO);
+      own(room, bot, [[39, 2]]);
+    },
+  },
+  xeom: {
+    title: '🛵 Dừng ở Xe ôm truyền thống',
+    note: 'Bấm Đổ xúc xắc → dừng ở ô góc Xe ôm truyền thống → bấm 1 ô bất kỳ trên bàn, xe ôm chở tới đó.',
+    setup: ({ room, me }) => {
+      me.pos = 13;
+      room.rigDice = [[3, 4]];
     },
   },
   thientai: {

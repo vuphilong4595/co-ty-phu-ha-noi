@@ -71,8 +71,9 @@ Railway và Fly.io làm tương tự. Lưu ý gói miễn phí của Render sẽ
 - Gom đủ một khu màu thì tiền thuê đất trống gấp đôi và được xây nhà. Chỉ xây ở ô mình vừa dừng chân trong lượt:
   lần đầu đứng vào ô trống chỉ được mua; lần sau đứng vào thì xây thoải mái tới 4 nhà; khách sạn phải đợi lần đứng vào
   sau nữa. Không cần xây đều các ô trong khu.
-- Ngân hàng chỉ có 32 nhà và 12 khách sạn. Hết thì phải đợi người khác bán lại.
-- Cắm sổ được nửa giá đất, chuộc lại mất thêm 10% lãi. Nhận đất đang cắm sổ (trao đổi, phá sản) phải nộp ngay 10% lãi.
+- Không giới hạn số nhà và khách sạn: đủ tiền là xây được.
+- Cắm sổ được 90% giá đất, chuộc lại mất 110% giá đất. Bán nhà lại cho ngân hàng được 80% giá xây.
+  Nhận đất đang cắm sổ qua trao đổi phải nộp ngay 10% số tiền đã vay.
 - Bộ thẻ Vận may và Cơ hội: 16 lá như bản chuẩn, thêm nhiều lá cho tiền và 1 lá tấn công (🌪️ Thiên tai / 🕴️ Có người chống
   lưng). Người bốc chọn 1 ô đất của người khác để phá 1 bậc nhà; đất trống hoặc 1 nhà thì bị san phẳng và chủ mất
   luôn đất. Không phá được khách sạn, ga, điện nước.
@@ -83,10 +84,15 @@ Railway và Fly.io làm tương tự. Lưu ý gói miễn phí của Render sẽ
   chưa hay cho 20 củ. Sau 30 giây ai chưa chấm tính là chưa hay.
 - Bộ Cơ hội có thẻ **💤 Ngủ quên** (bạn mất lượt tiếp theo) và **🍻 Rủ đi nhậu** (chọn 1 người khác, người đó mất lượt
   tiếp theo).
+- Dừng ở ô góc **🛵 Xe ôm truyền thống** cũng được chọn 1 ô bất kỳ để tới, như thẻ Xích lô du lịch.
+- Bộ Vận may có thẻ **🛺 Xích lô du lịch**: bấm 1 ô bất kỳ trên bàn để tới (đi theo chiều bàn cờ, qua Xuất phát vẫn
+  nhận lương), rồi làm theo ô đó như thường.
 - Ga tàu: càng nhiều ga tiền vé càng cao. Điện lực và Nước sạch: tiền thuê = xúc xắc × 4 (có cả hai thì × 10).
 - Đổ đôi được đổ tiếp, đổ đôi 3 lần liền thì phải "Đi tù".
 - Đang ở tù: đổ cầu đôi, nộp phạt 50 củ hoặc dùng thẻ "người quen". Sau 3 lượt bắt buộc nộp phạt.
-- Nợ tiền thì phải bán nhà hoặc cắm sổ đỏ. Không đủ thì phá sản, tài sản về tay chủ nợ.
+- Nợ tiền thì phải bán nhà hoặc cắm sổ đỏ. Không đủ thì phá sản: nhà đất bị bán hết cho ngân hàng (nhà 80% giá xây,
+  đất chưa cắm sổ 90% giá đất), đất trả về ngân hàng; nợ người chơi thì tiền bán được trả cho người đó, tối đa bằng số còn nợ (nợ 500 mà
+  bán được 400 thì chỉ trả 400).
 - Người cuối cùng còn trụ lại là Tỷ Phú Hà Nội. Luật nhà (mặc định bật): ai gom đủ 4 nhà ga là thắng ngay.
 - Đứng vào ô phố của mình mà được xây thì bảng gợi ý hiện ngay các mức 1–4 nhà (hoặc khách sạn), kèm chi phí và tiền thuê
   tăng thêm; bấm một nút là xây một lèo lên mức đó.
@@ -103,15 +109,16 @@ Railway và Fly.io làm tương tự. Lưu ý gói miễn phí của Render sẽ
 | Đấu giá khi không ai mua | Tắt | Bật lên là luật chuẩn: đất không ai mua được đem ra đấu giá |
 | Cho trao đổi đất | Tắt | Bật lên thì có nút 🤝 Trao đổi để gạ kèo đổi đất và tiền |
 | Gom đủ 4 nhà ga thì thắng | Bật | Luật nhà: sở hữu cả 4 ga (kể cả ga đang cắm sổ) là thắng ngay |
-| Hũ tiền Trà đá | Tắt | Luật nhà phổ biến nhất: thuế, phạt dồn vào hũ, dừng ở Trà đá vỉa hè thì ẵm |
+| Hũ tiền thuế phạt | Tắt | Luật nhà phổ biến nhất: thuế, phạt dồn vào hũ, dừng ở Xe ôm truyền thống thì ẵm |
 | Dừng đúng Xuất phát nhận gấp đôi | Tắt | Luật nhà: 400 củ |
 | Giới hạn thời gian ván | Không | 30–90 phút, hết giờ người giàu nhất thắng (tiền + đất + nhà) |
 | Thời gian mỗi lượt | Không | 60 giây – 3 phút, hết giờ máy tự chơi hộ |
 
 ### Khác với luật chuẩn
 
-- Khi phá sản với ngân hàng, đất trả về ngân hàng để người khác mua hoặc đấu giá khi dừng vào (luật chuẩn đấu giá ngay).
-- Thiếu nhà mà nhiều người cùng muốn xây thì ai bấm trước được trước (luật chuẩn đấu giá nhà).
+- Khi phá sản, đất luôn trả về ngân hàng để người khác mua hoặc đấu giá khi dừng vào; chủ nợ chỉ nhận tiền bán tài sản
+  (luật chuẩn: nợ người chơi thì chủ nợ nhận luôn đất, nợ ngân hàng thì đấu giá ngay).
+- Không giới hạn số nhà và khách sạn (luật chuẩn: ngân hàng chỉ có 32 nhà và 12 khách sạn).
 
 ## Cấu trúc
 

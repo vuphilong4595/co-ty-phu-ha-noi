@@ -119,7 +119,6 @@ function buildAction(room, bot) {
   if (!ownsGroup(room, bot.id, g) || idxs.some((k) => room.props[k].mortgaged)) return null;
   if (bot.money - GROUPS[g].houseCost < BUILD_RESERVE) return null;
   if (st.houses >= 5 || (st.houses === 4 && room.landedHouses < 4)) return null;
-  if (st.houses === 4 ? room.bank.hotels < 1 : room.bank.houses < 1) return null;
   return { type: 'build', idx: i };
 }
 
@@ -128,7 +127,7 @@ function unmortgageAction(room, bot) {
   const inSet = (i) => (BOARD[i].group && ownsGroup(room, bot.id, BOARD[i].group) ? 0 : 1);
   const list = ownedBy(room, bot.id).filter((i) => room.props[i].mortgaged).sort((a, b) => inSet(a) - inSet(b));
   for (const i of list) {
-    const cost = Math.ceil((BOARD[i].price / 2) * 1.1);
+    const cost = GD.unmortgageCost(BOARD[i]);
     if (bot.money - cost >= UNMORTGAGE_RESERVE) return { type: 'unmortgage', idx: i };
   }
   return null;
@@ -168,6 +167,7 @@ function turnAction(room, bot) {
   if (room.phase === 'buy') return { type: buyDecision(room, bot) };
   if (room.phase === 'buyout') return { type: buyoutDecision(room, bot) };
   if (room.phase === 'disaster') return { type: 'disaster', idx: game.bestDisasterTarget(room, bot) };
+  if (room.phase === 'pickMove') return { type: 'pickMove', idx: game.bestMoveTarget(room, bot) };
   if (room.phase === 'pickSkip') return { type: 'pickSkip', target: game.bestSkipTarget(room, bot) };
   if (room.phase === 'end') return buildAction(room, bot) || unmortgageAction(room, bot) || { type: 'endTurn' };
   return null;
@@ -251,7 +251,7 @@ function act(room, bot, msg, now) {
 
 // Gọi định kỳ. Trả về true nếu bot vừa làm gì đó (cần gửi trạng thái mới cho mọi người).
 function step(room, now = Date.now()) {
-  if (!['roll', 'buy', 'buyout', 'auction', 'disaster', 'pickSkip', 'rap', 'end'].includes(room.phase)) return false;
+  if (!['roll', 'buy', 'buyout', 'auction', 'disaster', 'pickSkip', 'pickMove', 'rap', 'end'].includes(room.phase)) return false;
   const key = stateKey(room);
   if (key !== room.botKey) {
     // Có gì mới (người thật vừa đi, vừa trả giá...) thì bot nghĩ một chút rồi mới làm
@@ -272,6 +272,7 @@ function step(room, now = Date.now()) {
     const card = trail && trail.stops.some((s) => s.card) ? GD.CARD_PAUSE * 1000 : 0;
     wait = AFTER_ROLL_MS + card + (stops > 1 ? 3200 : 0);
   }
+  else if (type === 'pickMove') wait = AFTER_ROLL_MS + 3200; // đợi xích lô chở quân tới nơi
   else if (type === 'bid' || type === 'passAuction') wait = AUCTION_MIN_MS + Math.random() * (AUCTION_MAX_MS - AUCTION_MIN_MS);
   room.botNextAt = now + wait;
   room.botKey = stateKey(room); // thay đổi do chính bot làm thì không cần chờ thêm

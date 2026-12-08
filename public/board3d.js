@@ -346,7 +346,7 @@ function drawSideTile(ctx, sq, owner, mortgaged, rot = 0, rentLabel = null, blac
 const CORNER_STYLE = {
   go: { bg: '#fff1c2', sub: `Nhận ${GD.GO_SALARY} ${GD.CURRENCY}` },
   jail: { bg: '#e6ecfb', sub: 'Đi ngang: ghé thăm' },
-  free: { bg: '#e2f4e2', sub: '' },
+  free: { bg: '#e2f4e2', sub: 'Chở đi đâu cũng được' },
   gotojail: { bg: '#fde0e0', sub: 'Bị tuýt còi!' },
 };
 
@@ -1249,28 +1249,62 @@ function init() {
       };
       return g;
     },
-    // Trà đá vỉa hè: bàn thấp, ghế nhựa đỏ xanh, ấm trà, cốc trà đá
+    // Xe ôm truyền thống: xe Cub cổ đỗ trên vỉa hè. Dáng xe số gầm thấp: yếm chắn gió màu kem, khung bước qua
+    // (thấp ở giữa), thân xanh, yên dài, đèn pha tròn trên đầu xe, baga sau, ống pô dài, bánh căm mảnh.
+    // Mũ bảo hiểm xanh để trên yên, biển "XE ÔM" cắm bên cạnh.
     free() {
       const g = new THREE.Group();
       part(g, new THREE.BoxGeometry(1.25, 0.04, 1.05), mat(0xb9b4aa), 0, 0.02, 0);
-      const wood = mat(0xb07a45);
-      part(g, new THREE.BoxGeometry(0.62, 0.05, 0.46), wood, 0, 0.3, 0);
-      const leg = new THREE.BoxGeometry(0.05, 0.27, 0.05);
-      for (const x of [-0.26, 0.26]) for (const z of [-0.18, 0.18]) part(g, leg, wood, x, 0.15, z);
-      const stool = new THREE.CylinderGeometry(0.1, 0.13, 0.2, 4);
-      const seats = [[-0.5, 0, 0xe74c3c], [0.5, 0, 0x3f7fd6], [0, -0.42, 0x3f7fd6], [-0.32, 0.38, 0xe74c3c]];
-      for (const [x, z, c] of seats) part(g, stool, mat(c), x, 0.12, z).rotation.y = Math.PI / 4;
-      const pot = mat(0xece6da);
-      const body = part(g, new THREE.SphereGeometry(0.09, 16, 12), pot, -0.1, 0.41, 0);
-      body.scale.y = 0.85;
-      part(g, new THREE.SphereGeometry(0.035, 12, 8), pot, -0.1, 0.5, 0);
-      const spout = part(g, new THREE.CylinderGeometry(0.015, 0.022, 0.12, 8), pot, -0.01, 0.43, 0);
-      spout.rotation.z = -0.9;
-      const handle = part(g, new THREE.TorusGeometry(0.05, 0.012, 8, 16), pot, -0.19, 0.42, 0);
-      handle.rotation.y = Math.PI / 2;
-      const tea = mat(0xd98a2b, { transparent: true, opacity: 0.88 });
-      const glass = new THREE.CylinderGeometry(0.035, 0.03, 0.08, 12);
-      for (const [x, z] of [[0.12, -0.08], [0.2, 0.08], [0.06, 0.12]]) part(g, glass, tea, x, 0.37, z);
+      const bike = new THREE.Group();
+      g.add(bike);
+      const black = mat(0x222222);
+      const chrome = mat(0xc9ccd1);
+      const paint = mat(0x2f6db5); // xanh dương kiểu Cub cổ
+      const cream = mat(0xf1ead6);
+      const R = 0.15; // bán kính bánh
+      for (const x of [-0.33, 0.33]) {
+        part(bike, new THREE.TorusGeometry(R, 0.024, 10, 28), black, x, R + 0.02, 0); // lốp
+        part(bike, new THREE.TorusGeometry(R - 0.03, 0.008, 6, 24), chrome, x, R + 0.02, 0); // vành
+        part(bike, new THREE.CylinderGeometry(0.03, 0.03, 0.08, 12), chrome, x, R + 0.02, 0).rotation.x = Math.PI / 2; // moay-ơ
+        const fender = part(bike, new THREE.TorusGeometry(R + 0.03, 0.022, 6, 18, Math.PI * 0.75), paint, x, R + 0.02, 0);
+        fender.rotation.z = Math.PI * 0.125; // chắn bùn: cung 135° ôm phía trên bánh
+      }
+      for (const dz of [-0.04, 0.04]) { // phuộc trước
+        const fork = part(bike, new THREE.CylinderGeometry(0.014, 0.014, 0.4, 8), chrome, 0.3, 0.36, dz);
+        fork.rotation.z = 0.22;
+      }
+      const shield = part(bike, new THREE.BoxGeometry(0.04, 0.32, 0.24), cream, 0.19, 0.38, 0); // yếm
+      shield.rotation.z = -0.28;
+      const frame = part(bike, new THREE.BoxGeometry(0.28, 0.05, 0.08), paint, 0.03, 0.27, 0); // khung bước qua
+      frame.rotation.z = -0.15;
+      part(bike, new THREE.BoxGeometry(0.15, 0.11, 0.12), mat(0x7d8187), -0.02, 0.2, 0); // máy
+      part(bike, new THREE.BoxGeometry(0.3, 0.12, 0.17), paint, -0.18, 0.36, 0); // ốp thân sau
+      part(bike, new THREE.BoxGeometry(0.34, 0.05, 0.15), black, -0.16, 0.445, 0); // yên dài
+      part(bike, new THREE.BoxGeometry(0.15, 0.015, 0.13), chrome, -0.39, 0.43, 0); // baga sau
+      part(bike, new THREE.BoxGeometry(0.03, 0.035, 0.08), mat(0xd23b2e), -0.47, 0.4, 0); // đèn hậu
+      const pipe = part(bike, new THREE.CylinderGeometry(0.02, 0.024, 0.38, 10), chrome, -0.14, 0.15, 0.09); // ống pô
+      pipe.rotation.z = Math.PI / 2 + 0.08;
+      part(bike, new THREE.BoxGeometry(0.12, 0.07, 0.14), paint, 0.25, 0.57, 0); // đầu xe
+      const lamp = part(bike, new THREE.CylinderGeometry(0.045, 0.045, 0.03, 18), mat(0xfff3b0), 0.315, 0.57, 0); // đèn pha tròn
+      lamp.rotation.z = Math.PI / 2;
+      const bar = part(bike, new THREE.CylinderGeometry(0.012, 0.012, 0.34, 8), chrome, 0.24, 0.61, 0); // ghi đông
+      bar.rotation.x = Math.PI / 2;
+      for (const dz of [-0.15, 0.15]) part(bike, new THREE.CylinderGeometry(0.018, 0.018, 0.06, 8), black, 0.24, 0.61, dz).rotation.x = Math.PI / 2; // tay nắm
+      const helmet = part(bike, new THREE.SphereGeometry(0.085, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x2e9e5b), -0.14, 0.47, 0);
+      helmet.scale.set(1, 0.9, 1);
+      bike.rotation.y = 0.5;
+      bike.position.set(0.05, 0, 0.05);
+      // Biển "XE ÔM" bìa các-tông cắm cạnh xe
+      part(g, new THREE.CylinderGeometry(0.015, 0.015, 0.5, 8), mat(0x8d5a2b), -0.42, 0.27, -0.3);
+      const sign = makeCanvas(256, 128).getContext('2d');
+      sign.fillStyle = '#e9d3a8';
+      sign.fillRect(0, 0, 256, 128);
+      sign.fillStyle = '#1f1b18';
+      sign.font = `900 64px ${FONT}`;
+      sign.textAlign = 'center';
+      sign.textBaseline = 'middle';
+      sign.fillText('XE ÔM', 128, 68);
+      part(g, new THREE.BoxGeometry(0.34, 0.17, 0.01), new THREE.MeshLambertMaterial({ map: makeTexture(sign.canvas) }), -0.42, 0.55, -0.29);
       return g;
     },
     // Đi ngược chiều: biển cấm đi ngược chiều, 2 cọc nón giao thông
@@ -1414,7 +1448,7 @@ function init() {
   // Các ô người xem được chọn để phá (đang tới lượt mình, vừa bốc thẻ phá đất); không thì null
   function pickTargets() {
     const s = lastState;
-    if (!s || s.phase !== 'disaster' || !s.disasterTargets) return null;
+    if (!s || !['disaster', 'pickMove'].includes(s.phase) || !s.disasterTargets) return null;
     const cur = s.players[s.turn];
     return cur && cur.id === me ? new Set(s.disasterTargets) : null;
   }

@@ -465,6 +465,9 @@
         btns.push(`<button class="btn btn-big green" data-a="buyout" ${mine.money < b.price ? 'disabled' : ''}>🤝 Mua lại ${money(b.price)}</button>`);
         btns.push('<button class="btn ghost" data-a="skipBuyout">🙅 Thôi</button>');
         btns.push(`<button class="btn ghost" data-prop="${b.idx}">ℹ️ Xem</button>`);
+      } else if (state.phase === 'pickMove') {
+        status = (state.pendingMove === 'xeom' ? '🛵 Xe ôm đây! Đi đâu bác chở?' : '🛺 Xích lô du lịch!') + ' Bấm vào ô <b>bất kỳ</b> trên bàn để tới.'
+          + '<div class="hint">Đi theo chiều bàn cờ, qua Xuất phát vẫn nhận lương</div>';
       } else if (state.phase === 'disaster') {
         // Thẻ Thiên tai / Có người chống lưng: chọn 1 ô đất của người khác để phá 1 bậc
         // Chọn bằng cách bấm thẳng vào ô trên bàn: ô không phá được bị làm mờ, ô phá được sáng và nhấp nhô
@@ -477,7 +480,7 @@
         btns.push(`<button class="btn btn-big" data-a="endTurn" ${mine.money < 0 ? 'disabled' : ''}>⏭️ Kết thúc lượt</button>`);
       }
     } else if (cur) {
-      status = `⏳ Đang chờ ${who(cur)}${state.phase === 'buy' ? ' suy nghĩ có mua đất không' : state.phase === 'buyout' ? ' suy nghĩ có mua lại đất không' : state.phase === 'pickSkip' ? ' chọn người bắt mất lượt' : state.phase === 'disaster' ? (state.pendingKind === 'blackout' ? ' chọn đất để cắt điện' : ' chọn đất để phá') : ''}...`;
+      status = `⏳ Đang chờ ${who(cur)}${state.phase === 'buy' ? ' suy nghĩ có mua đất không' : state.phase === 'buyout' ? ' suy nghĩ có mua lại đất không' : state.phase === 'pickSkip' ? ' chọn người bắt mất lượt' : state.phase === 'pickMove' ? ' chọn ô đi xích lô' : state.phase === 'disaster' ? (state.pendingKind === 'blackout' ? ' chọn đất để cắt điện' : ' chọn đất để phá') : ''}...`;
       if (!cur.connected && mine && !mine.bankrupt) btns.push('<button class="btn ghost" data-a="skipAfk">⏭️ Bỏ qua lượt (mất kết nối)</button>');
     }
 
@@ -499,8 +502,8 @@
     // Thẻ bài không hiện ở đây nữa: lật thẻ lớn giữa bàn cờ (showCardFlip) khi quân tới ô
     const card = '';
 
-    const meta = [`🏦 Ngân hàng còn 🏠${state.bank.houses} · 🏨${state.bank.hotels}`];
-    if (state.settings.jackpot) meta.push(`🍵 Hũ trà đá: <b>${money(state.pot)}</b>`);
+    const meta = [];
+    if (state.settings.jackpot) meta.push(`💰 Hũ tiền: <b>${money(state.pot)}</b>`);
     if (state.gameEndsAt && state.phase !== 'over') meta.push(`⏳ Ván còn <b class="clock" data-deadline="${state.gameEndsAt}"></b>`);
     const turnClock = state.turnDeadline && state.phase !== 'over'
       ? `<div class="turn-clock">⏰ ${myTurn ? 'Bạn còn' : 'Lượt còn'} <b class="clock" data-deadline="${state.turnDeadline}"></b></div>` : '';
@@ -522,7 +525,7 @@
     const a = e.target.closest('[data-a]');
     if (a) {
       e.stopPropagation();
-      if (a.dataset.a === 'bankrupt' && !confirm('Chắc chắn phá sản? Toàn bộ tài sản sẽ về tay chủ nợ.')) return;
+      if (a.dataset.a === 'bankrupt' && !confirm('Chắc chắn phá sản? Toàn bộ nhà đất sẽ bị bán cho ngân hàng, tiền đưa cho chủ nợ.')) return;
       act({ type: a.dataset.a });
       return;
     }
@@ -609,8 +612,7 @@
     const rows = targets.map((n) => {
       const cost = (n - st.houses) * hc;
       const rent = sq.rent[n];
-      const bankShort = n === 5 ? state.bank.hotels < 1 : state.bank.houses < n - st.houses;
-      const why = mine.money < cost ? 'Không đủ tiền' : bankShort ? 'Ngân hàng hết nhà' : '';
+      const why = mine.money < cost ? 'Không đủ tiền' : '';
       if (!why) buildChoices += 1;
       const label = n === 5 ? '🏨 Khách sạn' : `🏠 ${n} nhà`;
       return `<button class="btn build-opt" data-build="${n}" ${why ? `disabled title="${why}"` : ''}>
@@ -688,7 +690,7 @@
           <li>Dừng ở đất trống: mua theo giá gốc${s.auction ? '. Không mua thì đất được <b>đem ra đấu giá</b> cho cả bàn, kể cả bạn' : ''}.</li>
           <li>Dừng ở đất người khác: trả tiền thuê. Đất đang cắm sổ thì không phải trả.</li>
           <li><b>Mua lại đất:</b> trả tiền thuê xong (ô đang mất điện thì khỏi trả) được mua đứt ô phố đó của chủ (cả nhà trên đất). Giá = giá đất + giá nhà đã xây, cộng thêm: đất trống 20%, 1 nhà 40%, 2 nhà 70%, 3 nhà 100%, 4 nhà 150%. Không mua lại được khách sạn, ga, điện nước. Mua về lượt này chưa được xây thêm.</li>
-          <li>Thuế và tiền phạt nộp cho ngân hàng${s.jackpot ? ', dồn vào <b>hũ Trà đá</b>. Ai dừng ở Trà đá vỉa hè thì ẵm cả hũ' : ''}.</li>
+          <li>Thuế và tiền phạt nộp cho ngân hàng${s.jackpot ? ', dồn vào <b>hũ tiền</b>. Ai dừng ở Xe ôm truyền thống thì ẵm cả hũ' : ''}.</li>
           ${s.trade ? '<li>Được trao đổi đất và tiền với người khác bất cứ lúc nào.</li>' : ''}
         </ul>
         <h4>🏠 Nhà và khách sạn</h4>
@@ -701,13 +703,14 @@
           <li>Thẻ <b>🔌 Cắt điện</b> (Cơ hội): chọn 1 ô bất kỳ của đối thủ (kể cả khách sạn, ga, điện nước) để cắt điện. Ô mất điện không thu được tiền thuê cho tới khi chủ đất đi đủ 1 vòng bàn cờ (40 ô) kể từ lúc bị cắt. Lùi thì phải đi bù, bị đưa vào tù không tính là đi. Ô đổi chủ thì chủ mới đi lại từ đầu.</li>
           <li>Thẻ <b>🎤 Giờ rap</b> (Cơ hội): người bốc rap cho cả bàn nghe, mỗi người còn lại bấm chấm: hay thì cho 30 củ, chưa hay cho 20 củ. Sau 30 giây ai chưa chấm tính là chưa hay.</li>
           <li>Thẻ <b>💤 Ngủ quên</b> (Cơ hội): bạn mất lượt tiếp theo. Thẻ <b>🍻 Rủ đi nhậu</b> (Cơ hội): chọn 1 người khác, người đó mất lượt tiếp theo.</li>
-          <li>Ngân hàng chỉ có <b>${GD.BANK_HOUSES} nhà</b> và <b>${GD.BANK_HOTELS} khách sạn</b>. Hết thì phải đợi người khác bán lại.</li>
-          <li>Bán nhà lại cho ngân hàng được nửa giá.</li>
+          <li>Thẻ <b>🛺 Xích lô du lịch</b> (Vận may): bấm 1 ô bất kỳ trên bàn để tới (đi theo chiều bàn cờ, qua Xuất phát vẫn nhận lương), rồi làm theo ô đó như thường.</li>
+          <li>Dừng ở ô <b>🛵 Xe ôm truyền thống</b>: cũng được chọn 1 ô bất kỳ để tới như thẻ Xích lô du lịch.</li>
+          <li>Bán nhà lại cho ngân hàng được 80% giá xây.</li>
         </ul>
         <h4>🏦 Cắm sổ đỏ</h4>
         <ul>
-          <li>Cắm sổ được nửa giá đất. Chuộc lại phải trả thêm 10% lãi.</li>
-          <li>Nhận đất đang cắm sổ (qua trao đổi hoặc phá sản) phải nộp ngay 10% lãi.</li>
+          <li>Cắm sổ được 90% giá đất. Chuộc lại mất 110% giá đất.</li>
+          <li>Nhận đất đang cắm sổ qua trao đổi phải nộp ngay 10% số tiền đã vay.</li>
         </ul>
         <h4>👮 Đi tù</h4>
         <ul>
@@ -718,7 +721,7 @@
         <h4>💀 Phá sản</h4>
         <ul>
           <li>Thiếu tiền thì bán nhà, cắm sổ. Vẫn không đủ thì phá sản.</li>
-          <li>Nợ người chơi: toàn bộ tài sản về tay người đó. Nợ ngân hàng: đất trả về ngân hàng.</li>
+          <li>Phá sản thì nhà đất bị bán hết cho ngân hàng (nhà 80% giá xây, đất chưa cắm sổ 90% giá đất), đất trả về ngân hàng cho người khác mua. Nợ người chơi thì tiền bán được trả cho người đó, tối đa bằng số còn nợ (nợ 500 mà bán được 400 thì chỉ trả 400).</li>
         </ul>
         <h4>⚙️ Tuỳ chọn ván này</h4>
         <ul>${Object.keys(GD.RULE_OPTIONS).map((k) => `<li>${esc(GD.RULE_OPTIONS[k].label)}: <b>${esc(optionName(k))}</b></li>`).join('')}</ul>
@@ -818,6 +821,7 @@
       case 'repairs': return `Sửa nhà: ${a.house} ${C}/nhà, ${a.hotel} ${C}/khách sạn`;
       case 'payEach': return `Trả mỗi người ${a.n} ${C}`;
       case 'collectEach': return `Mỗi người trả ${a.n} ${C}`;
+      case 'cyclo': return 'Chọn 1 ô bất kỳ để tới';
       case 'skipSelf': return 'Mất lượt tiếp theo';
       case 'skipOther': return 'Chọn 1 người bắt mất lượt tiếp theo';
       case 'rap': return `Rap cho cả bàn: hay thì mỗi người cho ${a.good} ${C}, chưa hay cho ${a.bad} ${C}`;
@@ -829,7 +833,6 @@
   // Rút gọn 1 dòng nhật ký của server; trả về null nếu dòng không cần hiện
   function condenseLog(text) {
     if (/^😎 /.test(text)) return null; // về thăm đất nhà mình
-    if (/^🍵 /.test(text) && !/HŨ TIỀN/.test(text)) return null; // ngồi trà đá, không có hũ tiền
     let m = text.match(/^🎲 (.+?) đổ được (\d) \+ (\d) = (\d+)( \(đôi!\))?\.$/);
     if (m) return { icon: '🎲', body: `${m[1]} đổ ${m[4]}${m[5] ? ' (đôi)' : ''}`, roller: m[1] };
     m = text.match(/^(🍀 Vận may|🏮 Cơ hội) → (.+?): (.+)$/);
@@ -968,7 +971,7 @@
 
   // Đang chọn ô để phá (mình vừa bốc thẻ Thiên tai / Có người chống lưng): các ô phá được, không thì null
   function pickTargets() {
-    if (!state || state.phase !== 'disaster' || !state.disasterTargets) return null;
+    if (!state || !['disaster', 'pickMove'].includes(state.phase) || !state.disasterTargets) return null;
     const cur = state.players[state.turn];
     return cur && cur.id === me ? state.disasterTargets : null;
   }
@@ -977,8 +980,8 @@
   function tileClicked(idx) {
     const picks = pickTargets();
     if (!picks) return openProp(idx);
-    if (picks.includes(idx)) act({ type: 'disaster', idx });
-    else toast('Ô này không phá được. Bấm vào một ô sáng.');
+    if (picks.includes(idx)) act({ type: state.phase === 'pickMove' ? 'pickMove' : 'disaster', idx });
+    else toast(state.phase === 'pickMove' ? 'Bạn đang đứng ở ô này rồi, chọn ô khác.' : 'Ô này không phá được. Bấm vào một ô sáng.');
   }
 
   function renderModal() {
@@ -993,7 +996,7 @@
       body += `<table>${sq.rent.map((r, k) => `<tr${st.houses === k ? ' style="background:#fff3a0"' : ''}><td>${labels[k]}${k === 0 ? ' (đủ khu: x2)' : ''}</td><td>${money(r)}</td></tr>`).join('')}
         <tr><td>Giá đất</td><td>${money(sq.price)}</td></tr>
         <tr><td>Xây mỗi nhà</td><td>${money(GROUPS[sq.group].houseCost)}</td></tr>
-        <tr><td>Cắm sổ được</td><td>${money(sq.price / 2)}</td></tr></table>
+        <tr><td>Cắm sổ được</td><td>${money(GD.mortgageValue(sq))}</td></tr></table>
         <p class="hint">Khu ${esc(GROUPS[sq.group].name)}. Gom đủ cả khu và đứng trên ô này mới được xây nhà.</p>`;
     } else if (sq.type === 'rail') {
       body += `<table><tr><td>Có 1 ga</td><td>${money(25)}</td></tr><tr><td>2 ga</td><td>${money(50)}</td></tr><tr><td>3 ga</td><td>${money(100)}</td></tr><tr><td>4 ga</td><td>${money(200)}</td></tr><tr><td>Giá mua</td><td>${money(sq.price)}</td></tr></table>`;
@@ -1015,10 +1018,10 @@
             : st.houses === 4 && state.landedHouses < 4 ? 'Khách sạn phải đợi lần sau đứng vào ô này' : '';
           btns.push(`<button class="btn green" data-pa="build" ${why ? `disabled title="${why}"` : ''}>🏗️ Xây (${GROUPS[sq.group].houseCost})</button>`);
           if (why && st.owner === me && here) body += `<p class="hint">⚠️ ${why}.</p>`;
-          if (st.houses > 0) btns.push(`<button class="btn" data-pa="sell">🔨 Bán nhà (+${GROUPS[sq.group].houseCost / 2})</button>`);
+          if (st.houses > 0) btns.push(`<button class="btn" data-pa="sell">🔨 Bán nhà (+${GD.houseSellValue(sq.group)})</button>`);
         }
-        if (st.mortgaged) btns.push(`<button class="btn" data-pa="unmortgage">📜 Chuộc sổ (${Math.ceil(sq.price * 0.55)})</button>`);
-        else btns.push(`<button class="btn ghost" data-pa="mortgage">🏦 Cắm sổ (+${sq.price / 2})</button>`);
+        if (st.mortgaged) btns.push(`<button class="btn" data-pa="unmortgage">📜 Chuộc sổ (${GD.unmortgageCost(sq)})</button>`);
+        else btns.push(`<button class="btn ghost" data-pa="mortgage">🏦 Cắm sổ (+${GD.mortgageValue(sq)})</button>`);
       }
     }
     $('#modal-box').innerHTML = `
