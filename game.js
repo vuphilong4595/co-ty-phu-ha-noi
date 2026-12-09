@@ -330,6 +330,7 @@ function buyout(room, p) {
     room.pendingBuyout = null;
     addLog(room, `🏦 ${p.name} chuộc sổ đỏ ${sqName(b.idx)}${houses} của ${owner.name} từ ngân hàng, giá ${money(b.price)}. Đất về tay ${p.name}.`);
     updateBlackouts(room);
+    allowBuildIfGroupDone(room, p, b.idx);
     return;
   }
   pay(room, p, owner, b.price);
@@ -338,6 +339,17 @@ function buyout(room, p) {
   room.pendingBuyout = null;
   addLog(room, `🤝 ${p.name} mua lại ${sqName(b.idx)}${houses} của ${owner.name} giá ${money(b.price)}. ${pick(['Tiền tươi thóc thật!', 'Sổ đỏ sang tên trong một nốt nhạc.', 'Chủ cũ cầm tiền mà lòng nặng trĩu.', 'Có tiền mua tiên cũng được.'])}`);
   updateBlackouts(room); // đổi chủ: có điện lại luôn
+  allowBuildIfGroupDone(room, p, b.idx);
+}
+
+// Vừa có được ô đang đứng (mua đất trống, mua lại, chuộc ra mua) mà gom đủ khu màu thì xây luôn trong lượt,
+// tới 4 nhà (khách sạn vẫn phải đợi lần đứng vào sau)
+function allowBuildIfGroupDone(room, p, idx) {
+  const sq = BOARD[idx];
+  if (sq.type !== 'prop' || room.landedIdx !== idx || p.pos !== idx || !ownsGroup(room, p.id, sq.group)) return;
+  if (room.props[idx].houses >= 4) return;
+  room.landedHouses = 0;
+  addLog(room, `🎯 ${p.name} gom đủ khu ${GROUPS[sq.group].name}, được xây nhà ở ${sq.name} luôn!`);
 }
 
 function landOn(room, p, diceTotal) {
@@ -1228,10 +1240,7 @@ function handleAction(room, playerId, msg, now = Date.now()) {
       room.pendingBuy = null;
       addLog(room, `🔑 ${p.name} mua ${sq.name} giá ${money(sq.price)}. ${pick(['Sổ đỏ chính chủ!', 'Đất vàng đấy!', 'Mua để đó, sau này cho con.', 'Chuẩn bị treo biển "Cho thuê".'])}`);
       // Mua ô cuối cùng của khu màu (gom đủ khu) thì được xây luôn trên ô này trong lượt, tới 4 nhà
-      if (sq.type === 'prop' && room.landedIdx === idx && ownsGroup(room, p.id, sq.group)) {
-        room.landedHouses = 0;
-        addLog(room, `🎯 ${p.name} gom đủ khu ${GROUPS[sq.group].name}, được xây nhà ở ${sq.name} luôn!`);
-      }
+      allowBuildIfGroupDone(room, p, idx);
       afterMove(room, p);
       checkRailWin(room);
       break;

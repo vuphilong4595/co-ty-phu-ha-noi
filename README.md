@@ -74,7 +74,8 @@ Railway và Fly.io làm tương tự. Lưu ý gói miễn phí của Render sẽ
   ngân hàng, đất hết cắm sổ và về tay người mua.
 - Gom đủ một khu màu thì tiền thuê đất trống gấp đôi và được xây nhà. Chỉ xây ở ô mình vừa dừng chân trong lượt:
   lần đầu đứng vào ô trống chỉ được mua; lần sau đứng vào thì xây thoải mái tới 4 nhà; khách sạn phải đợi lần đứng vào
-  sau nữa. Riêng ô cuối cùng của khu màu: mua xong là gom đủ khu thì xây luôn được (tới 4 nhà) trong lượt đó.
+  sau nữa. Riêng ô cuối cùng của khu màu: mua xong (mua đất trống, mua lại hay chuộc ra mua) là gom đủ khu thì
+  xây luôn được (tới 4 nhà) trong lượt đó.
   Không cần xây đều các ô trong khu.
 - Không giới hạn số nhà và khách sạn: đủ tiền là xây được.
 - Cắm sổ được 90% giá trị, chuộc lại mất 110% giá trị. Ô có nhà thì cắm cả đất lẫn nhà (giá trị = giá đất + giá xây

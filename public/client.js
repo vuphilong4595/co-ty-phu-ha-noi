@@ -706,7 +706,7 @@
           <li>Qua Xuất phát nhận ${GD.GO_SALARY} củ${s.doubleGo ? ', dừng đúng ô thì nhận gấp đôi' : ''}.</li>
           <li>Dừng ở đất trống: mua theo giá gốc${s.auction ? '. Không mua thì đất được <b>đem ra đấu giá</b> cho cả bàn, kể cả bạn' : ''}.</li>
           <li>Dừng ở đất người khác: trả tiền thuê. Đất đang cắm sổ thì không phải trả.</li>
-          <li><b>Mua lại đất:</b> trả tiền thuê xong (ô đang mất điện thì khỏi trả) được mua đứt ô phố đó của chủ (cả nhà trên đất). Giá = giá đất cộng thêm 20% cho mỗi lần ô đó bị mua lại (lần 1 +20%, lần 2 +40%, lần 3 +60%...) + giá xây nhà cộng thêm theo số nhà (1 nhà +40%, 2 nhà +70%, 3 nhà +100%, 4 nhà +150%, phần nhà không tăng theo số lần bị mua lại). Không mua lại được khách sạn, ga, điện nước. Mua về lượt này chưa được xây thêm.</li>
+          <li><b>Mua lại đất:</b> trả tiền thuê xong (ô đang mất điện thì khỏi trả) được mua đứt ô phố đó của chủ (cả nhà trên đất). Giá = giá đất cộng thêm 20% cho mỗi lần ô đó bị mua lại (lần 1 +20%, lần 2 +40%, lần 3 +60%...) + giá xây nhà cộng thêm theo số nhà (1 nhà +40%, 2 nhà +70%, 3 nhà +100%, 4 nhà +150%, phần nhà không tăng theo số lần bị mua lại). Không mua lại được khách sạn, ga, điện nước. Mua về lượt này chưa được xây thêm, trừ khi mua xong là gom đủ khu màu thì xây luôn được (tới 4 nhà).</li>
           <li><b>Đất đang cắm sổ:</b> dừng vào thì không trả thuê, nhưng được mua luôn với giá chuộc sổ (110% giá đất + nhà), tiền trả ngân hàng, đất hết cắm sổ và về tay người mua.</li>
           <li>Thuế và tiền phạt nộp cho ngân hàng${s.jackpot ? ', dồn vào <b>hũ tiền</b>. Ai dừng ở Xe ôm truyền thống thì ẵm cả hũ' : ''}.</li>
           ${s.trade ? '<li>Được trao đổi đất và tiền với người khác bất cứ lúc nào.</li>' : ''}
@@ -716,7 +716,7 @@
           <li>Gom đủ cả khu màu thì tiền thuê đất trống ×2 và được xây nhà.</li>
           <li>Chỉ xây được ở <b>ô đất mình đang đứng</b> (vừa dừng chân trong lượt).</li>
           <li>Lần đầu đứng vào ô trống chỉ được <b>mua đất</b>. Lần sau đứng vào ô đó thì xây thoải mái, tối đa <b>4 nhà</b>.</li>
-          <li>Riêng <b>ô cuối cùng của khu màu</b>: mua xong là gom đủ khu thì được <b>xây luôn</b> trên ô đó trong lượt, tối đa 4 nhà.</li>
+          <li>Riêng <b>ô cuối cùng của khu màu</b>: mua xong (mua đất trống, mua lại hay chuộc ra mua) là gom đủ khu thì được <b>xây luôn</b> trên ô đó trong lượt, tối đa 4 nhà.</li>
           <li><b>Khách sạn</b> phải đợi lần đứng vào sau nữa (lúc đứng vào đã đủ 4 nhà). Không cần xây đều các ô trong khu.</li>
           <li>Thẻ <b>🌪️ Thiên tai</b> (Vận may) và <b>🕴️ Có người chống lưng</b> (Cơ hội): chọn 1 ô đất của người khác để phá 1 bậc nhà. Đất trống hoặc 1 nhà thì bị san phẳng, chủ mất luôn đất. Không phá được khách sạn, ga, điện nước, ô đang cắm sổ.</li>
           <li>Thẻ <b>🔌 Cắt điện</b> (Cơ hội): chọn 1 ô bất kỳ của đối thủ (kể cả khách sạn, ga, điện nước) để cắt điện. Ô mất điện không thu được tiền thuê cho tới khi chủ đất bấm đổ xúc xắc đủ 5 lần (mọi lần đổ đều tính, kể cả đổ đôi và đổ trong tù). Ô đổi chủ thì có điện lại luôn.</li>
