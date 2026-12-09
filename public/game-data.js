@@ -178,7 +178,12 @@
   // Ô dừng giữa chừng (vd Vận may rồi thẻ bắt đi tiếp) có pause để người xem kịp thấy.
   // Ô Vận may / Cơ hội: dừng lâu hơn để lật thẻ cho cả bàn đọc (CARD_PAUSE), rồi quân mới làm theo thẻ.
   const TRAIL_PAUSE = 0.8; // giây
-  const CARD_PAUSE = 5; // giây: lật thẻ ~0.7 giây + treo 4 giây + tắt
+  // Thẻ ngắn (≤ 70 chữ) treo 3 giây cho đọc, thẻ dài treo 5 giây. Tổng thời gian quân đứng chờ ở ô thẻ =
+  // thời gian đọc + 1,5 giây (hiện mặt sau, lật thẻ, tắt).
+  const CARD_SHORT_CHARS = 70;
+  const cardReadSec = (card) => (card && card.text && card.text.length <= CARD_SHORT_CHARS ? 3 : 5);
+  const cardPause = (card) => cardReadSec(card) + 1.5;
+  const CARD_PAUSE = cardPause(null); // lâu nhất (thẻ dài)
   function trailSteps(start, stops) {
     const steps = [];
     let cur = start;
@@ -191,7 +196,7 @@
       }
       if (s.card && steps.length) {
         const last = steps[steps.length - 1];
-        last.pause = CARD_PAUSE;
+        last.pause = cardPause(s.card);
         last.card = s.card;
       } else if (k < stops.length - 1 && steps.length) steps[steps.length - 1].pause = TRAIL_PAUSE;
       cur = s.to;
@@ -277,6 +282,6 @@
   return {
     BUYOUT_MARKUP, buyoutPrice, MORTGAGE_RATE, UNMORTGAGE_RATE, HOUSE_SELL_RATE, mortgageValue, unmortgageCost, houseSellValue,
     CURRENCY, START_MONEY, GO_SALARY, JAIL_FINE, JAIL_POS, GROUPS, BOARD, CHANCE, CHEST, NAME_MAX, PLAYER_COLORS, PLAYER_COLOR_NAMES, PLAYER_SHAPES,
-    BANK_HOUSES, BANK_HOTELS, RULE_OPTIONS, trailSteps, rentInfo, CARD_PAUSE,
+    BANK_HOUSES, BANK_HOTELS, RULE_OPTIONS, trailSteps, rentInfo, CARD_PAUSE, cardReadSec, cardPause,
   };
 });

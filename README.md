@@ -94,7 +94,8 @@ Railway và Fly.io làm tương tự. Lưu ý gói miễn phí của Render sẽ
   nhận lương), rồi làm theo ô đó như thường.
 - Ga tàu: càng nhiều ga tiền vé càng cao. Điện lực và Nước sạch: tiền thuê = xúc xắc × 4 (có cả hai thì × 10).
 - Đổ đôi được đổ tiếp, đổ đôi 3 lần liền thì phải "Đi tù".
-- Đang ở tù: đổ cầu đôi, nộp phạt 50 củ hoặc dùng thẻ "người quen". Sau 3 lượt bắt buộc nộp phạt.
+- Đang ở tù: đổ cầu đôi, nộp phạt 50 củ hoặc dùng thẻ "người quen". Đổ 3 lượt không ra đôi thì lượt thứ 4
+  được thả tự do, không mất tiền, đổ như lượt thường (luật chuẩn: lượt thứ 3 bắt buộc nộp phạt).
 - Nợ tiền thì phải bán nhà hoặc cắm sổ đỏ. Không đủ thì phá sản: nhà đất bị bán hết cho ngân hàng (nhà 80% giá xây,
   đất chưa cắm sổ 90% giá đất), đất trả về ngân hàng; nợ người chơi thì tiền bán được trả cho người đó, tối đa bằng số còn nợ (nợ 500 mà
   bán được 400 thì chỉ trả 400).

@@ -354,7 +354,7 @@
   }
   // Thẻ Vận may / Cơ hội: hiện mặt sau thẻ giữa khung bàn cờ, lật ra nội dung, treo 4 giây rồi tắt
   const CARD_FLIP_MS = 700;
-  const CARD_READ_MS = 4000;
+  // Thời gian treo thẻ cho đọc: thẻ ngắn 3 giây, thẻ dài 5 giây (GD.cardReadSec)
   function showCardFlip(card, playerId) {
     const old = $('#card-flip');
     if (old) old.remove();
@@ -384,8 +384,9 @@
     }
     document.body.appendChild(el);
     setTimeout(() => el.classList.add('flipped'), 350); // để kịp thấy mặt sau rồi mới lật
-    setTimeout(() => el.classList.add('out'), 350 + CARD_FLIP_MS + CARD_READ_MS);
-    setTimeout(() => el.remove(), 350 + CARD_FLIP_MS + CARD_READ_MS + 400);
+    const readMs = GD.cardReadSec(card) * 1000;
+    setTimeout(() => el.classList.add('out'), 350 + CARD_FLIP_MS + readMs);
+    setTimeout(() => el.remove(), 350 + CARD_FLIP_MS + readMs + 400);
   }
   function flash(i) {
     const el = document.querySelector(`.cell[data-idx="${i}"]`);
@@ -395,6 +396,7 @@
     el.classList.add('landing');
   }
 
+  let arriveTimer = null; // chờ quân đi tới ô rồi mới hiện nút
   function renderCenter() {
     const cur = state.players[state.turn];
     const mine = mePlayer();
@@ -442,9 +444,11 @@
       }
     } else if (myTurn) {
       if (state.phase === 'roll') {
-        status = cur.inJail ? `👮 Bạn đang ngồi tù (lần ${cur.jailTurns + 1}/3)` : state.canRollAgain ? '🎉 Đổ đôi! Được đổ tiếp' : '👉 Lượt của bạn!';
-        btns.push(`<button class="btn btn-big" data-a="roll" ${mine.money < 0 ? 'disabled' : ''}>🎲 ${cur.inJail ? 'Đổ cầu đôi' : 'Đổ xúc xắc'}</button>`);
-        if (cur.inJail) {
+        const freed = cur.inJail && cur.jailTurns >= 3; // ngồi đủ 3 lượt: lượt này được thả, không mất tiền
+        status = freed ? '🔓 Ngồi đủ 3 lượt rồi: đổ xúc xắc là được ra tù, không mất tiền'
+          : cur.inJail ? `👮 Bạn đang ngồi tù (lần ${cur.jailTurns + 1}/3)` : state.canRollAgain ? '🎉 Đổ đôi! Được đổ tiếp' : '👉 Lượt của bạn!';
+        btns.push(`<button class="btn btn-big" data-a="roll" ${mine.money < 0 ? 'disabled' : ''}>🎲 ${cur.inJail && !freed ? 'Đổ cầu đôi' : 'Đổ xúc xắc'}</button>`);
+        if (cur.inJail && !freed) {
           btns.push(`<button class="btn" data-a="payJail" ${mine.money < GD.JAIL_FINE ? 'disabled' : ''}>💰 Nộp phạt ${GD.JAIL_FINE}</button>`);
           if (cur.jailCards > 0) btns.push('<button class="btn" data-a="useJailCard">🪪 Dùng thẻ người quen</button>');
         }
@@ -506,7 +510,7 @@
     // Đứng ở ô phố của mình mà được xây: gợi ý luôn các mức nhà, kèm chi phí và tiền thuê thu được
     buildChoices = 0;
     if (myTurn && mine && mine.money >= 0 && ['roll', 'end'].includes(state.phase)) status += buildOffer(mine);
-    // Hết việc để làm (không xây được gì, không nợ, không có kèo trao đổi chờ trả lời) thì 3 giây sau tự kết thúc lượt
+    // Hết việc để làm (không xây được gì, không nợ, không có kèo trao đổi chờ trả lời) thì tự kết thúc lượt luôn khi quân đi xong
     scheduleAutoEnd(!!(myTurn && state.phase === 'end' && mine && mine.money >= 0 && !buildChoices
       && !state.trades.some((t) => t.to === me)));
 
@@ -518,6 +522,20 @@
     if (state.gameEndsAt && state.phase !== 'over') meta.push(`⏳ Ván còn <b class="clock" data-deadline="${state.gameEndsAt}"></b>`);
     const turnClock = state.turnDeadline && state.phase !== 'over'
       ? `<div class="turn-clock">⏰ ${myTurn ? 'Bạn còn' : 'Lượt còn'} <b class="clock" data-deadline="${state.turnDeadline}"></b></div>` : '';
+
+    // Nút mua / bán / xây / chọn... chỉ hiện khi quân của mình đã đi tới ô (kể cả đứng chờ lật thẻ)
+    if (myTurn && state.phase !== 'over' && movesBusy()) {
+      status = '🚶 Đang đi tới ô...';
+      btns.length = 0;
+      if (!arriveTimer) {
+        arriveTimer = setInterval(() => {
+          if (movesBusy()) return;
+          clearInterval(arriveTimer);
+          arriveTimer = null;
+          if (state) renderCenter();
+        }, 150);
+      }
+    }
 
     const bidFocused = document.activeElement && document.activeElement.id === 'bid-input';
     $('#center').innerHTML = `
@@ -569,9 +587,7 @@
   }
 
   // ---------- Tự kết thúc lượt khi không còn gì để làm ----------
-  // Đợi quân đi xong (và không mở bảng chi tiết ô) rồi đếm 3 giây, số giây hiện trên nút Kết thúc lượt.
-  // Có gì mới (nhật ký thêm dòng) thì đếm lại từ đầu.
-  const AUTO_END_MS = 3000;
+  // Đợi quân đi xong (và không mở bảng chi tiết ô) rồi kết thúc lượt luôn, không đếm ngược.
   let autoEnd = null;
   function scheduleAutoEnd(ok) {
     if (!ok) {
@@ -583,23 +599,12 @@
     const key = `${state.turn}|${last ? last.t : ''}|${state.log.length}`;
     if (autoEnd && autoEnd.key === key) return;
     if (autoEnd) clearInterval(autoEnd.timer);
-    const job = { key, at: 0 };
+    const job = { key };
     job.timer = setInterval(() => {
-      const btn = $('#center [data-a="endTurn"]');
-      if (movesBusy() || modal) {
-        job.at = 0;
-        if (btn) btn.textContent = '⏭️ Kết thúc lượt';
-        return;
-      }
-      if (!job.at) job.at = Date.now() + AUTO_END_MS;
-      const left = Math.ceil((job.at - Date.now()) / 1000);
-      if (left <= 0) {
-        clearInterval(job.timer);
-        act({ type: 'endTurn' });
-        return;
-      }
-      if (btn) btn.textContent = `⏭️ Kết thúc lượt (${left})`;
-    }, 200);
+      if (movesBusy() || modal) return;
+      clearInterval(job.timer);
+      act({ type: 'endTurn' });
+    }, 150);
     autoEnd = job;
   }
 
@@ -727,7 +732,7 @@
         <h4>👮 Đi tù</h4>
         <ul>
           <li>Phải đi tù khi dừng ô Bị đi tù, bốc phải thẻ, hoặc đổ đôi 3 lần liền.</li>
-          <li>Được ra tù khi đổ đôi, nộp ${GD.JAIL_FINE} củ, hoặc dùng thẻ người quen. Ngồi đủ 3 lượt thì bắt buộc nộp phạt.</li>
+          <li>Được ra tù khi đổ đôi, nộp ${GD.JAIL_FINE} củ, hoặc dùng thẻ người quen. Đổ 3 lượt không ra đôi thì lượt thứ 4 được thả tự do, không mất tiền, đổ như lượt thường.</li>
           <li>Trong lúc ngồi tù vẫn thu tiền thuê${s.trade ? ' và trao đổi' : ''} bình thường.</li>
         </ul>
         <h4>💀 Phá sản</h4>

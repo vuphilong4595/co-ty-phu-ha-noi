@@ -45,6 +45,17 @@ const SCENARIOS = {
       room.rigDice = [[3, 4]];
     },
   },
+  ratu: {
+    title: '👮 Ngồi tù: đổ 3 lần không ra đôi',
+    note: 'Bạn đang ngồi tù. Mỗi lượt bấm Đổ cầu đôi (xúc xắc đặt sẵn không ra đôi). Lần 1, 2, 3 vẫn ngồi tù; lần thứ 4 được thả tự do, không mất tiền, đổ như lượt thường.',
+    setup: ({ room, me }) => {
+      me.pos = 10;
+      me.inJail = true;
+      me.jailTurns = 0;
+      // Bạn: 1+2, 2+4, 1+3 (không đôi), lần 4: 2+5; Bot Tèo đổ xen giữa: 3+5, 4+6, 1+5
+      room.rigDice = [[1, 2], [3, 5], [2, 4], [4, 6], [1, 3], [1, 5], [2, 5]];
+    },
+  },
   catdien: {
     title: '🔌 Cơ hội: Cắt điện (5 lần đổ)',
     note: 'Bấm Đổ xúc xắc → tới Cơ hội, bốc thẻ Cắt điện → bấm 1 ô của Bot Tèo. Ô ghi "⚡ MẤT ĐIỆN · 5", mỗi lần Bot đổ xúc xắc bớt 1, hết 5 lần thì có điện.',

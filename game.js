@@ -498,7 +498,7 @@ function applyCard(room, p, deck, cardIdx, card, diceTotal) {
     case 'rap': {
       // Người bốc rap cho cả bàn nghe (nói qua loa / gọi điện), những người còn lại bấm chấm: hay thì cho a.good,
       // không hay thì cho a.bad. Hết giờ ai chưa chấm tính là không hay.
-      const openAt = Date.now() + GD.CARD_PAUSE * 1000;
+      const openAt = Date.now() + GD.cardPause(card) * 1000;
       room.rap = { by: p.id, good: a.good, bad: a.bad, votes: {}, openAt, endsAt: openAt + RAP_VOTE_MS };
       if (!alive(room).some((o) => o !== p)) room.rap = null;
       break;
@@ -1101,6 +1101,12 @@ function doRoll(room, p) {
   const total = d1 + d2;
   const doubles = d1 === d2;
   addLog(room, `🎲 ${p.name} đổ được ${d1} + ${d2} = ${total}${doubles ? ' (đôi!)' : ''}.`);
+  // Đã đổ 3 lần trong tù không ra đôi: lượt thứ 4 được thả tự do, không mất tiền, đổ như lượt thường
+  if (p.inJail && p.jailTurns >= 3) {
+    p.inJail = false;
+    p.jailTurns = 0;
+    addLog(room, `🔓 ${p.name} ngồi đủ 3 lượt, được thả tự do, không mất đồng nào!`);
+  }
   if (p.inJail) {
     room.canRollAgain = false;
     if (doubles) {
@@ -1108,14 +1114,11 @@ function doRoll(room, p) {
       addLog(room, `🔓 ${p.name} đổ đôi, được ra tù!`);
     } else {
       p.jailTurns += 1;
-      if (p.jailTurns < 3) {
-        addLog(room, `⏳ ${p.name} vẫn ngồi tù (lần ${p.jailTurns}/3).`);
-        room.phase = 'end';
-        return;
-      }
-      pay(room, p, null, GD.JAIL_FINE, { toPot: true });
-      p.inJail = false;
-      addLog(room, `💰 ${p.name} ngồi đủ 3 lượt, nộp phạt ${money(GD.JAIL_FINE)} rồi được ra tù.`);
+      addLog(room, p.jailTurns < 3
+        ? `⏳ ${p.name} vẫn ngồi tù (lần ${p.jailTurns}/3).`
+        : `⏳ ${p.name} vẫn ngồi tù (lần 3/3). Lượt sau được thả tự do.`);
+      room.phase = 'end';
+      return;
     }
   } else if (doubles) {
     p.doublesCount += 1;
