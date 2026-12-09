@@ -1119,7 +1119,7 @@
         const list = e.money
           .filter((m) => { const p = next.players.find((x) => x.id === m.id); return p && !p.bankrupt; })
           .map((m) => ({ id: m.id, delta: m.delta, reason: logReason(e.text) }));
-        out.push(...mergeTransfers(list, mover));
+        out.push(...popsFor(list, mover));
       }
       return out;
     }
@@ -1134,7 +1134,24 @@
       const hit = [...mine].reverse().find((e) => e.text.includes(C)) || mine[mine.length - 1];
       out.push({ id: p.id, delta, reason: hit ? logReason(hit.text) : '' });
     }
-    return mergeTransfers(out, mover);
+    return popsFor(out, mover);
+  }
+
+  // Tiền chuyển giữa người với người (có người được cộng và có người bị trừ, vd trả thuê, mỗi người cho 50):
+  // mỗi bên chỉ thấy thông báo của chính mình (được cộng thấy cộng "← nhận từ ai", bị trừ thấy trừ "→ trả cho ai"),
+  // người không dính vào thì không thấy. Tiền với ngân hàng (thẻ thưởng / phạt, lương, thuế, tiền xe...) thì
+  // vẫn hiện cho cả bàn như cũ. Người chỉ đứng xem thì thấy kiểu gộp chung.
+  function popsFor(list, mover) {
+    const transfer = list.some((e) => e.delta > 0) && list.some((e) => e.delta < 0);
+    if (!transfer || !mePlayer()) return mergeTransfers(list, mover);
+    const mine = list.find((e) => e.id === me);
+    if (!mine) return [];
+    const others = list.filter((e) => e !== mine && Math.sign(e.delta) === -Math.sign(mine.delta));
+    if (others.length) {
+      mine.peers = others.map((o) => o.id);
+      mine.peerDir = mine.delta < 0 ? 'to' : 'from';
+    }
+    return [mine];
   }
 
   // Tiền chuyển giữa người với người (A được cộng vì B bị trừ) chỉ hiện 1 thông báo, ở người vừa đi lượt:
