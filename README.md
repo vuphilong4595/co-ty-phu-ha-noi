@@ -66,13 +66,16 @@ Railway và Fly.io làm tương tự. Lưu ý gói miễn phí của Render sẽ
 - Dừng ở đất chưa có chủ thì được mua. Không mua thì đất vẫn để trống (bật tuỳ chọn đấu giá thì đất được **đấu giá** cho cả bàn, kể cả người vừa từ chối).
 - Dừng ở đất người khác thì trả tiền thuê.
 - **Mua lại đất:** dừng ở ô phố của người khác, trả tiền thuê xong được mua đứt ô đó (cả nhà trên đất), tiền trả thẳng
-  cho chủ. Giá = giá đất + giá nhà đã xây, cộng thêm: đất trống 20%, 1 nhà 40%, 2 nhà 70%, 3 nhà 100%, 4 nhà 150%.
+  cho chủ. Giá = giá đất cộng thêm 20% cho mỗi lần ô đó bị mua lại (lần 1 +20%, lần 2 +40%, lần 3 +60%...) + giá xây
+  nhà cộng thêm theo số nhà (1 nhà +40%, 2 nhà +70%, 3 nhà +100%, 4 nhà +150%; phần nhà không tăng theo số lần bị
+  mua lại). Ô về ngân hàng thì đếm lại từ đầu.
   Ô đang mất điện không phải trả thuê nhưng vẫn mua lại được. Không mua lại được khách sạn, ga, điện nước.
 - **Đất đang cắm sổ:** dừng vào thì không trả thuê, nhưng được mua luôn với giá chuộc sổ (110% giá đất + nhà), tiền trả
   ngân hàng, đất hết cắm sổ và về tay người mua.
 - Gom đủ một khu màu thì tiền thuê đất trống gấp đôi và được xây nhà. Chỉ xây ở ô mình vừa dừng chân trong lượt:
   lần đầu đứng vào ô trống chỉ được mua; lần sau đứng vào thì xây thoải mái tới 4 nhà; khách sạn phải đợi lần đứng vào
-  sau nữa. Không cần xây đều các ô trong khu.
+  sau nữa. Riêng ô cuối cùng của khu màu: mua xong là gom đủ khu thì xây luôn được (tới 4 nhà) trong lượt đó.
+  Không cần xây đều các ô trong khu.
 - Không giới hạn số nhà và khách sạn: đủ tiền là xây được.
 - Cắm sổ được 90% giá trị, chuộc lại mất 110% giá trị. Ô có nhà thì cắm cả đất lẫn nhà (giá trị = giá đất + giá xây
   số nhà đang có), không phải bán nhà trước. Bán nhà lại cho ngân hàng được 80% giá xây, không cần bán đều.

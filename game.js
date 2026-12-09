@@ -310,10 +310,10 @@ function chargeRent(room, p, idx, diceTotal, fixedRent) {
 // Ô đang cắm sổ: mua ngang giá chuộc sổ (110% giá đất + nhà), tiền trả ngân hàng, ô hết cắm sổ về tay người mua.
 function offerBuyout(room, p, idx) {
   const st = room.props[idx];
-  if (GD.buyoutPrice(idx, st.houses) === null || current(room) !== p || p.money < 0) return;
+  if (GD.buyoutPrice(idx, st.houses, st.buyouts || 0) === null || current(room) !== p || p.money < 0) return;
   room.pendingBuyout = st.mortgaged
     ? { idx: Number(idx), price: GD.unmortgageCost(BOARD[idx], st.houses), mortgaged: true }
-    : { idx: Number(idx), price: GD.buyoutPrice(idx, st.houses) };
+    : { idx: Number(idx), price: GD.buyoutPrice(idx, st.houses, st.buyouts || 0) };
 }
 
 // Mua lại ô phố của người khác (cả nhà trên đó), tiền trả thẳng cho chủ cũ. Nhà giữ nguyên trên đất.
@@ -334,6 +334,7 @@ function buyout(room, p) {
   }
   pay(room, p, owner, b.price);
   st.owner = p.id;
+  st.buyouts = (st.buyouts || 0) + 1; // lần mua lại sau giá đất tăng thêm 20% giá gốc
   room.pendingBuyout = null;
   addLog(room, `🤝 ${p.name} mua lại ${sqName(b.idx)}${houses} của ${owner.name} giá ${money(b.price)}. ${pick(['Tiền tươi thóc thật!', 'Sổ đỏ sang tên trong một nốt nhạc.', 'Chủ cũ cầm tiền mà lòng nặng trĩu.', 'Có tiền mua tiên cũng được.'])}`);
   updateBlackouts(room); // đổi chủ: có điện lại luôn
@@ -595,7 +596,7 @@ function applyDisaster(room, p, idx) {
     addLog(room, `${how} ${p.name} phá 1 nhà của ${owner.name} ở ${sq.name}, còn ${st.houses} nhà.`);
   } else {
     if (st.houses === 1) room.bank.houses += 1;
-    Object.assign(st, { owner: null, houses: 0, mortgaged: false });
+    Object.assign(st, { owner: null, houses: 0, mortgaged: false, buyouts: 0 });
     delete st.blackout;
     addLog(room, `${how} ${p.name} san phẳng ${sq.name}, ${owner.name} mất luôn mảnh đất.`);
   }
@@ -880,7 +881,7 @@ function declareBankrupt(room, p) {
       saleCash += GD.mortgageValue(BOARD[i]); // đất bán cho ngân hàng 90% giá
     }
     returnBuildings(room, st);
-    Object.assign(st, { owner: null, mortgaged: false }); // về ngân hàng, ai dừng vào thì mua/đấu giá
+    Object.assign(st, { owner: null, mortgaged: false, buyouts: 0 }); // về ngân hàng, ai dừng vào thì mua/đấu giá
   }
   saleCash = Math.floor(saleCash);
   if (heir) {
@@ -923,6 +924,7 @@ function ownedProp(room, p, idx) {
 // Luật xây nhà:
 // - Chỉ xây ở ô đất mình đang đứng, là ô vừa dừng chân trong lượt này.
 // - Lần đầu đứng vào ô trống thì chỉ được mua; các lần sau đứng vào (đất đã là của mình) mới được xây.
+//   Riêng ô cuối cùng của khu màu: mua xong là gom đủ khu thì xây luôn được (tới 4 nhà) trong lượt đó.
 // - Mỗi lần đứng vào xây thoải mái tới 4 nhà; khách sạn thì phải đợi lần đứng vào sau (lúc đứng vào đã đủ 4 nhà).
 function canBuildHere(room, p, idx) {
   return p.pos === Number(idx) && room.landedIdx === Number(idx) && room.landedHouses >= 0;
@@ -1225,6 +1227,11 @@ function handleAction(room, playerId, msg, now = Date.now()) {
       room.props[idx].owner = p.id;
       room.pendingBuy = null;
       addLog(room, `🔑 ${p.name} mua ${sq.name} giá ${money(sq.price)}. ${pick(['Sổ đỏ chính chủ!', 'Đất vàng đấy!', 'Mua để đó, sau này cho con.', 'Chuẩn bị treo biển "Cho thuê".'])}`);
+      // Mua ô cuối cùng của khu màu (gom đủ khu) thì được xây luôn trên ô này trong lượt, tới 4 nhà
+      if (sq.type === 'prop' && room.landedIdx === idx && ownsGroup(room, p.id, sq.group)) {
+        room.landedHouses = 0;
+        addLog(room, `🎯 ${p.name} gom đủ khu ${GROUPS[sq.group].name}, được xây nhà ở ${sq.name} luôn!`);
+      }
       afterMove(room, p);
       checkRailWin(room);
       break;

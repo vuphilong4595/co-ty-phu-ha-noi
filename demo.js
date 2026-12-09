@@ -105,11 +105,12 @@ const SCENARIOS = {
   },
   mualai: {
     title: '🤝 Trả thuê xong mua lại đất',
-    note: 'Bấm Đổ xúc xắc → dừng ở Phố Hai Bà Trưng có 2 nhà của Bot Tèo, trả tiền thuê rồi được hỏi mua lại cả ô (giá đất + 2 nhà, cộng 70%).',
+    note: 'Bấm Đổ xúc xắc → dừng ở Phố Hai Bà Trưng có 2 nhà của Bot Tèo, trả tiền thuê rồi được hỏi mua lại cả ô. Ô này đã bị mua lại 1 lần nên lần này: đất 200 +40% = 280, 2 nhà 200 +70% = 340, tổng 620 củ.',
     setup: ({ room, me, bot }) => {
       me.pos = 12;
       room.rigDice = [[3, 4]];
       own(room, bot, [[19, 2], [18, 0], [21, 5]]);
+      room.props[19].buyouts = 1; // đã bị mua lại 1 lần
     },
   },
   chuocso: {
@@ -119,6 +120,15 @@ const SCENARIOS = {
       me.pos = 12;
       room.rigDice = [[3, 4]];
       own(room, bot, [[19, 2, true]]);
+    },
+  },
+  gomkhu: {
+    title: '🎯 Mua ô cuối khu màu: xây nhà luôn',
+    note: 'Bạn có sẵn Phố Huế và Phố Bà Triệu (khu cam). Bấm Đổ xúc xắc → dừng ở Phố Hai Bà Trưng còn trống → Mua → gom đủ khu, bảng gợi ý xây 1–4 nhà hiện luôn.',
+    setup: ({ room, me }) => {
+      me.pos = 12;
+      room.rigDice = [[3, 4]];
+      own(room, me, [[16, 0], [18, 0]]);
     },
   },
   xaynha: {

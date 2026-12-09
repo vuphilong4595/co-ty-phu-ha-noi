@@ -220,13 +220,19 @@
   const BANK_HOTELS = 12;
 
   // Mua lại đất: trả tiền thuê xong được mua đứt ô phố của chủ (cả nhà trên đó). Không mua được khách sạn, ga, điện nước.
-  // Giá = (giá đất + giá nhà đã xây) × (1 + phần trăm cộng thêm theo số nhà): đất trống +20%, 1 nhà +40%,
-  // 2 nhà +70%, 3 nhà +100%, 4 nhà +150% (tiền thuê tăng vọt từ nhà thứ 3 nên ô nhiều nhà đắt hơn hẳn)
-  const BUYOUT_MARKUP = [0.2, 0.4, 0.7, 1.0, 1.5];
-  function buyoutPrice(idx, houses) {
+  // Giá = phần đất + phần nhà:
+  // - Đất: giá đất × (1 + 20% × số lần ô này bị mua lại, tính cả lần này). Lần 1 +20%, lần 2 +40%, lần 3 +60%...
+  // - Nhà: giá xây số nhà đang có × (1 + phần cộng theo số nhà): 1 nhà +40%, 2 nhà +70%, 3 nhà +100%, 4 nhà +150%.
+  //   Phần nhà không tăng theo số lần bị mua lại.
+  const BUYOUT_STEP = 0.2;
+  const BUYOUT_HOUSE_MARKUP = [0, 0.4, 0.7, 1.0, 1.5];
+  const buyoutLandRate = (times = 0) => 1 + BUYOUT_STEP * (times + 1);
+  function buyoutPrice(idx, houses, times = 0) {
     const sq = BOARD[idx];
     if (!sq || sq.type !== 'prop' || houses >= 5) return null;
-    return Math.round((sq.price + houses * GROUPS[sq.group].houseCost) * (1 + BUYOUT_MARKUP[houses]));
+    const land = Math.round(sq.price * buyoutLandRate(times));
+    const house = Math.round(houses * GROUPS[sq.group].houseCost * (1 + BUYOUT_HOUSE_MARKUP[houses]));
+    return land + house;
   }
 
   // Tuỳ chọn phòng. Giá trị đầu tiên là mặc định (theo luật chính thức, riêng đấu giá mặc định tắt).
@@ -280,7 +286,7 @@
   };
 
   return {
-    BUYOUT_MARKUP, buyoutPrice, MORTGAGE_RATE, UNMORTGAGE_RATE, HOUSE_SELL_RATE, mortgageValue, unmortgageCost, houseSellValue,
+    BUYOUT_STEP, BUYOUT_HOUSE_MARKUP, buyoutLandRate, buyoutPrice, MORTGAGE_RATE, UNMORTGAGE_RATE, HOUSE_SELL_RATE, mortgageValue, unmortgageCost, houseSellValue,
     CURRENCY, START_MONEY, GO_SALARY, JAIL_FINE, JAIL_POS, GROUPS, BOARD, CHANCE, CHEST, NAME_MAX, PLAYER_COLORS, PLAYER_COLOR_NAMES, PLAYER_SHAPES,
     BANK_HOUSES, BANK_HOTELS, RULE_OPTIONS, trailSteps, rentInfo, CARD_PAUSE, cardReadSec, cardPause,
   };
